@@ -40,8 +40,12 @@ raízes discreto, a simulação com saturação e os ensaios experimentais com e
 │   ├── dados/                  CSV, logs e PNG de cada etapa
 │   └── outputs/                figuras do MATLAB (D = versão final)
 ├── proj1cdig_auto/             versão automatizada do mesmo fluxo (com simulador)
-├── proj1cdig_relatorio/        relatório em LaTeX (modelo IFAC da disciplina)
-├── proj1cdig_relatorio_v1.pdf  relatório compilado
+├── proj2cdig/                  Prj2: observador de perturbações (MATLAB, firmware, logger, análise)
+│   └── proj2cdig_plano.md      plano, decisões e o que falta
+├── relatorios/                 relatórios em LaTeX (modelo IFAC da disciplina)
+│   ├── proj1cdig_relatorio/    rPrj1CDig
+│   ├── proj1cdig_relatorio_v1.pdf  rPrj1CDig compilado
+│   └── proj2cdig_relatorio/    rPrj2CDig (rascunho: o que falta está em vermelho)
 ├── Lista-de-Compras-e-Dimensionamento.md
 ├── Lista-de-Materiais-CDig.xlsx
 └── Projeto-de-Controle-Digital/  submódulo: repositório de referência de Cristiano (CristianoCTS)

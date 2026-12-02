@@ -186,10 +186,10 @@ for bm = 0:2
     L_ = sim2{bm + 1};
     subplot(3, 3, 1 + bm); plot(L_(:,1), L_(:,3), 'k--', L_(:,1), L_(:,2)); grid on
     ylabel('T_p [°C]'); title(sprintf('observador %s', NOME_B{bm + 1}))
-    legend('r', 'y', 'Location', 'best'); xline([2100 2800 3000], ':');
+    xline([2100 2800 3000], ':', 'HandleVisibility', 'off');  legend('r', 'y', 'Location', 'best')
     subplot(3, 3, 4 + bm); plot(L_(:,1), L_(:,4)); yline(umax, 'r--'); grid on; ylabel('u [cont.]')
     subplot(3, 3, 7 + bm); plot(L_(:,1), L_(:,6), L_(:,1), L_(:,5)); grid on
-    ylabel('[cont.]'); xlabel('t [s]'); legend('perturbação', 'd̂', 'Location', 'best')
+    ylabel('[cont.]'); xlabel('t [s]'); legend('perturbação d', 'd estimada', 'Location', 'best')
 end
 sgtitle(sprintf('Ts = Td/2 = %.3f s, observador %g×, AMP\\_W = %g °C (triangular)', Ts, OBS_FATOR, AMP_W))
 if SALVAR_FIG

@@ -313,6 +313,10 @@ Se o tempo for curto, a ordem de prioridade é **B0 → B1 → B5 → B4** (o B3
 
 ### D. Relatório rPrj2CDig (template do professor; LaTeX no Overleaf)
 
+**Rascunho pronto em `relatorios/proj2cdig_relatorio/`** (02/12, mesmo template do Prj1): projeto e simulação escritos; o que
+falta está em vermelho (`\pendente{}`), quase tudo resultado de bancada. Figuras de projeto:
+`python proj2cdig/proj2cdig_figs_relatorio.py`.
+
 | Seção | Conteúdo | De onde vem |
 |---|---|---|
 | Introdução | objetivo, processo térmico do Prj1, perturbação triangular | seção 1 deste plano |
@@ -349,7 +353,7 @@ bancada existirem.
 |---|---|---|
 | `C:\Users\Pedro\Controle Digital 26_2\` | raiz do repositório `pedro-acviana/Projeto-de-Controle-Digital` | — |
 | `proj1cdig/` | Prj1 completo (firmware, logger, MATLAB, dados, outputs A–E) | **não alterar** sem pedido explícito |
-| `proj1cdig_relatorio/` | relatório do Prj1 (LaTeX, template IFAC) | idem |
+| `relatorios/` | relatórios em LaTeX (template IFAC): `proj1cdig_relatorio/` (+ PDF v1) e `proj2cdig_relatorio/` | o do Prj1: **não alterar** sem pedido explícito |
 | `proj2cdig/` | **tudo do Prj2 vai aqui** | nomes de arquivo com prefixo `proj2cdig` |
 | `proj2cdig/outputs/A/` | figuras e `proj2cdig_matrizes.tex` do `proj2cdig_m.m` e prints do `Prj2CDig.slx` | o `.m` grava aqui (`DIR_OUT`) |
 | `proj2cdig/Prj2CDig*.slx` | cópias dos modelos do professor (para a seção 7 do `.m`) | fora do Git (do professor) |
