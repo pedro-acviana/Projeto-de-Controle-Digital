@@ -12,6 +12,8 @@ proj1cdig_relatorio/figs/proj1cdig_sim_aw_10C.pdf
 __pycache__/
 *.pyc
 *.asv
+*.slxc
+slprj/
 *.aux
 *.bbl
 *.blg

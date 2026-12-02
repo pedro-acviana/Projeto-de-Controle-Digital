@@ -10,7 +10,10 @@
 %   * rodar o Prj2CDig.slx (cópia nesta pasta) com o observador ligado e desligado.
 %
 % Rode seção por seção (Ctrl+Enter) a partir da pasta proj2cdig/.
-% Fase 1 = projeto contínuo (passo 1 do roteiro). O discreto (Ts = Td) entra na Fase 2.
+% Seções 0–8: Fase 1, projeto contínuo (passo 1 do roteiro), réplica LTI e Prj2CDig.slx.
+% Seções 9–10: Fase 2, projeto discreto (Ts = Td, atraso, saturação, anti-windup, ruído) e as linhas
+%   OBS_* do firmware. As seções 9–10 não usam o Simulink (rodam depois das seções 0–5).
+% Conferência em Python das seções 9–10: proj2cdig_sim.py.
 %
 % Variáveis que o Prj2CDig.slx lê do workspace (NÃO renomear):
 %   Kp Tp1 Tp2 A B (escalares da forma modal)  Ta PO w0  K(1:2) Ki Nb L(1:4)
@@ -20,6 +23,7 @@
 clear; close all; clc
 
 %% 0. Parâmetros  <<< TROQUE AQUI >>>
+NOME_OBS = {'desligado', 'ligado'};   % NOME_OBS{on + 1}: rótulo das figuras e prints
 ARQ_MODELO = '../proj1cdig/outputs/E/modelo_identificado.mat';
 ARQ_PRBS   = '../proj1cdig/outputs/E/proj1cdig_coleta_2026-11-12_02-49-21.csv';   % só para Ta
 
@@ -40,9 +44,11 @@ AMP_W  = 2;         % amplitude da senoide em W [°C] (1800 a 3000 s): estimativ
                     % aberta) até medir a com "ws"  <<< substituir pela medida
 AMP_DC = 5.6;       % degrau constante de W a partir de 1000 s [°C] (wc 900, Fase 0)
 
-OBS_FATOR = 12;     % polos do observador = OBS_FATOR × polos do processo (ponto de partida)
+OBS_FATOR = 16;     % polos do observador = OBS_FATOR × polos do processo. O script do professor usa 12;
+                    % 16 saiu do refino do passo 5 (tabela de compromisso no fim da seção 9; plano, 4.8)
+OBS_FATORES = [12 16 20];   % fatores comparados na tabela de compromisso da seção 9
 OBS_ON    = [1 0];  % simulações da seção 8: observador ligado e desligado
-SALVAR_FIG = false; % true grava as figuras da seção 8 em outputs/fase1/
+SALVAR_FIG = true; % true grava as figuras das seções 8 e 9 em outputs/fase1/ e outputs/fase2/
 
 %% 1. Modelo identificado no Prj1 (PRBS de 12/11/2026)
 %                    1 + Tz s
@@ -154,9 +160,13 @@ for on = [1 0]
     sys = ss(Acl, Bcl, Ccl, Dcl);
     sys.InputName = {'r', 'Ta', 'W'};  sys.OutputName = {'y', 'u', 'dhat'};
     if on, sys_on = sys; else, sys_off = sys; end
-    Hyw = evalfr(sys('y', 'W'), 1i*w0);
+    % Com o observador desligado o gerador ŝ continua no modelo, mas não volta para u nem para y: são dois
+    % polos em ±j·w0 que não aparecem em y/W. Avaliar y/W direto em j·w0 divide por zero (dá Inf ou um
+    % número qualquer); sminreal tira os estados que não afetam y e u antes da conta.
+    sys_yu = sminreal(sys({'y', 'u'}, :));
+    Hyw = evalfr(sys_yu('y', 'W'), 1i*w0);
     fprintf('Observador %s: estável = %d, |Y/W(j·w0)| = %.2e → ±%.3f °C de Tp em regime\n', ...
-            string(on), isstable(sys), abs(Hyw), abs(Hyw)*AMP_W);
+            NOME_OBS{on + 1}, isstable(sys_yu), abs(Hyw), abs(Hyw)*AMP_W);
 end
 Hdw = evalfr(sys_on('dhat', 'W'), 1i*w0);
 fprintf('d̂/W em w0 (ligado): |·|·Kp = %.4f, fase = %.2f° (ideal: 1 e 0°, d̂ = W/Kp)\n', ...
@@ -174,7 +184,7 @@ for on = [1 0]
     xe  = -sys.A \ (sys.B*[PO; Ta; 0]);
     ye  = sys.C*xe + sys.D*[PO; Ta; 0];
     xeq.(sprintf('on%d', on)) = xe;
-    fprintf('Equilíbrio no P.O., observador %d: y = %.2f °C, u = %.0f cont., d̂ = %.0f cont.\n', on, ye);
+    fprintf('Equilíbrio no P.O., observador %s: y = %.2f °C, u = %.0f cont., d̂ = %.0f cont.\n', NOME_OBS{on + 1}, ye);
 end
 fprintf('  (d̂ ≠ 0 em regime: offset de Ta, que o observador não modela; o integrador absorve o resto)\n');
 x1i = 0; x2i = 0; xii = 0; x1ei = 0; x2ei = 0; xs1i = 0; xs2i = 0;   % a seção 8 sobrescreve
@@ -208,20 +218,22 @@ for on = OBS_ON
     js = t >= 2480 & t <= 2790;
     amp = (max(r.y(js) - r.r(js)) - min(r.y(js) - r.r(js)))/2;
     fprintf('\nSimulink, observador %s: Tr = %.1f s, Mp = %.1f %%, erro senoidal ±%.3f °C, u ∈ [%.0f, %.0f]\n', ...
-            string(on), Tr_sim, Mp_sim, amp, min(r.u), max(r.u));
+            NOME_OBS{on + 1}, Tr_sim, Mp_sim, amp, min(r.u), max(r.u));
     if max(r.u) > umax || min(r.u) < umin
         fprintf('  aviso: u sai de [%d, %d] (o .slx não satura; anti-windup entra na Fase 2)\n', umin, umax);
     end
     res.(sprintf('on%d', on)) = r;
 
-    figure('Name', sprintf('Prj2CDig contínuo, observador %s', string(on)));
+    figure('Name', sprintf('Prj2CDig contínuo, observador %s', NOME_OBS{on + 1}));
     subplot(311); plot(t, r.r, 'k--', t, r.y); grid on; ylabel('T_p [°C]')
     legend('r', 'y', 'Location', 'best')
     title(sprintf('Simulink contínuo, observador %s (AMP\\_W = %g °C)', ...
-          string(on), AMP_W))
+          NOME_OBS{on + 1}, AMP_W))
     subplot(312); plot(t, r.u); yline(umax, 'r--'); grid on; ylabel('u [cont.]')
     subplot(313); plot(t, -r.w/Kp, t, r.dhat); grid on; ylabel('[cont.]'); xlabel('t [s]')
-    legend('perturbação −W/Kp', 'd̂', 'Location', 'best')
+    legend('perturbação −W/Kp', 'saída do observador (e\_sin)', 'Location', 'best')
+    % e_sin é o sinal do .slx que soma em u: compare só a parte que oscila com −W/Kp (o nível médio
+    % é um offset do observador, que não tem modo constante; o integrador o compensa)
     if SALVAR_FIG
         if ~isfolder('outputs/fase1'), mkdir('outputs/fase1'); end
         exportgraphics(gcf, sprintf('outputs/fase1/proj2cdig_continuo_obs%d.png', on), 'Resolution', 150);
@@ -231,10 +243,252 @@ if all(isfield(res, {'on0', 'on1'}))
     figure('Name', 'Observador ligado × desligado');
     plot(res.on0.t, res.on0.y - res.on0.r, res.on1.t, res.on1.y - res.on1.r); grid on
     xline([1000 1800 3000], ':', {'degrau W', 'senoide', 'fim senoide'})
-    ylabel('y − r [°C]'); xlabel('t [s]'); legend('observador desligado', 'observador ligado')
+    ylabel('y − r [°C]'); xlabel('t [s]')
+    legend('observador desligado', 'observador ligado', 'Location', 'southoutside', 'Orientation', 'horizontal')
+    ylim([-2 2])    % os picos de ±10 °C das trocas da quadrada saem do quadro: o que importa é a senoide
     title('Erro de seguimento: rejeição da perturbação senoidal')
     if SALVAR_FIG
         exportgraphics(gcf, 'outputs/fase1/proj2cdig_continuo_comparacao.png', 'Resolution', 150);
     end
 end
 % Para rodar à mão depois deste script: sim Prj2CDig (o modelo fica carregado com AMP_W/AMP_DC).
+
+%% 9. Fase 2: projeto discreto com Ts = Td, atraso de 1 amostra e anti-windup (passos 2 a 5)
+% Mesma receita da seção 3, agora no plano z (não é emulação do contínuo):
+%   * planta modal discretizada por ZOH com Ts = Td: o atraso vira exatamente 1 amostra, que entra
+%     como um estado a mais, zv = u(k−1);
+%   * estado aumentado do controlador [x1 x2 | zv | xi], com xi(k+1) = xi(k) + Ts·(r − y);
+%   * polos em z: z1 = e^(p1·Ts) (cancelado pelo zero do canal PI, Nb), zz = zero da planta discreta
+%     (≈ e^(−Ts/Tz), cancela-se com ele), z3 = e^(3·p1·Ts) (o que sobra → 1ª ordem) e 0 (atraso);
+%   * canal PI: Nb·r + Ki·Ts/(z − 1)·(r − y) tem zero em z = 1 − Ki·Ts/Nb → Nb = Ki·Ts/(1 − z1).
+% Dois observadores preditores (entrada conhecida = u aplicado, saturado, em k−1), como no firmware:
+%   * só senoide (b 1), estado [x1 x2 s1 s2]: gerador discretizado exatamente (Phis = expm(As·Ts));
+%   * degrau + senoide (b 2, padrão), estado [x1 x2 s0 s1 s2], d = s0 + s1, s0(k+1) = s0(k): o modo
+%     constante evita que um degrau do cooler seja "explicado" como começo de senoide (plano, 4.8).
+% A compensação usa a PREDIÇÃO d̂(k+1) (o u calculado em k só chega à planta em k+1).
+% Detalhe que decide a rejeição: o estado do atraso realimentado por Kz é a parte NOMINAL de u(k−1),
+% zv = u_ap(k−1) + d̂ (sem a compensação); se a compensação voltasse por Kz, sobraria senoide.
+Ts   = round(Td*1000)/1000;                 % = OBS_TS_MS/1000 do firmware
+sysd = c2d(ss(Ap, Bp, Cp, 0), Ts, 'zoh');
+Phi  = sysd.A;  Gam = sysd.B;
+zz   = zero(sysd);
+fprintf('\n=== Fase 2: projeto discreto, Ts = Td = %.3f s ===\n', Ts);
+fprintf('Phi = diag(%.6f, %.6f)  Gam = [%.6f; %.6f]\n', Phi(1,1), Phi(2,2), Gam);
+fprintf('Zero da planta discreta: %.5f   (e^(−Ts/Tz) = %.5f)\n', zz, exp(-Ts/Tz));
+
+Ad = [Phi        Gam   zeros(2,1);
+      zeros(1,2) 0     0;
+      -Ts*Cp     0     1];
+Bd = [0; 0; 1; 0];
+z1 = exp(p1*Ts);  z3 = exp(3*p1*Ts);
+pz = [z1, zz, z3, 0];
+Kd  = acker(Ad, Bd, pz);
+Kx  = Kd(1:2);  Kz = Kd(3);  Kid = -Kd(4);
+Nbd = Kid*Ts/(1 - z1);
+fprintf('Polos do controlador em z: %s\n', mat2str(pz, 5));
+fprintf('K = [%.5f  %.5f]   Kz = %.5f   Ki = %.4f   Nb = %.2f\n', Kx, Kz, Kid, Nbd);
+fprintf('  (contínuo da seção 3: K = [%.4f %.3f], Ki = %.3f, Nb = %.1f)\n', K, Ki, Nb);
+
+% Malha fechada r → y (modelo discreto exato, sem saturação)
+Acl_d = Ad - Bd*Kd;
+Br_d  = Bd*Nbd + [0; 0; 0; Ts];
+Tyr_d = ss(Acl_d, Br_d, [Cp 0 0], 0, Ts);
+Sd = stepinfo(Tyr_d);
+fprintf('Y/R discreto: ganho DC = %.4f, Tr = %.2f s (esp. %g), Mp = %.2f %% (esp. 0)\n', ...
+        dcgain(Tyr_d), Sd.RiseTime, Tr, Sd.Overshoot);
+fprintf('  polos de MF: %s\n', mat2str(sort(eig(Acl_d)).', 5));
+
+% Observador preditor aumentado só com a senoide (b 1)
+Phis = expm(As*Ts);
+Aod = [Phi         Gam*Cs;
+       zeros(2)    Phis  ];
+Bod = [Gam; 0; 0];
+Cod = [Cp 0 0];
+pod = exp(OBS_FATOR*[-1/Tp1, -1/Tp2, -1/Tp1, -1/Tp1]*Ts);
+Ld  = acker(Aod', Cod', pod)';
+Dps = [0 0 Cs*Phis];                        % d̂(k+1) = Dps·x̂
+fprintf('Observador só senoide (%g× os polos do processo): polos %s\n', OBS_FATOR, mat2str(pod, 4));
+fprintf('L = [%s]''   polos conferidos: %s\n', sprintf(' %.5g', Ld), ...
+        mat2str(sort(abs(eig(Aod - Ld*Cod))).', 4));
+
+% Observador preditor aumentado com degrau + senoide (b 2): um estado e um polo a mais
+Phid = blkdiag(1, Phis);  Cd = [1 1 0];
+AodD = [Phi          Gam*Cd;
+        zeros(3,2)   Phid  ];
+BodD = [Gam; 0; 0; 0];
+CodD = [Cp 0 0 0];
+podD = exp(OBS_FATOR*[-1/Tp1, -1/Tp2, -1/Tp1, -1/Tp1, -1/Tp1]*Ts);
+LdD  = acker(AodD', CodD', podD)';          % polo quádruplo: o acker avisa, os polos conferidos batem
+DpD  = [0 0 Cd*Phid];                       % d̂(k+1) = ŝ0 + Phis(1,:)·[ŝ1; ŝ2]
+fprintf('Observador degrau + senoide: posto da observabilidade %d de 5, polos %s\n', ...
+        rank(obsv(AodD, CodD)), mat2str(podD, 4));
+fprintf('L = [%s]''   polos conferidos: %s\n', sprintf(' %.5g', LdD), ...
+        mat2str(sort(abs(eig(AodD - LdD*CodD))).', 4));
+
+% ---- Simulação do ensaio da Fig. 4 (comando f do firmware): b 0, b 1 e b 2 ----
+% Planta CONTÍNUA (passo fino dt = Ts/10, atraso de Td = 10 passos) + controlador discreto como no
+% firmware: variáveis de desvio, saturação 0..umax, integração condicional, ruído de medida, os dois
+% observadores rodando juntos (o b escolhe qual compensa; b 0 usa o x̂ do só senoide, como a Fig. 3).
+% Perturbação na entrada, em contagens: −AMP_DC/Kp a partir de 1000 s e senoide −AMP_W/Kp·sin
+% de 1800 a 3000 s (AMP_W e AMP_DC da seção 0, em °C equivalentes como no .slx).
+% A simulação está na função sim_obs, no fim do arquivo.
+NOME_B = {'desligado', 'só senoide', 'degrau + senoide'};   % NOME_B{b + 1}
+RUIDO  = 0.05;                     % desvio-padrão do ruído de Tp na bancada [°C] (Fase 0)
+T_FIM  = 3600;
+D = struct('Ts', Ts, 'nf', 10, 'Ap', Ap, 'Bp', Bp, 'Cp', Cp, 'Td', Td, ...
+           'u0', (PO - Ta)/Kp, 'y0', PO - Ta, 'Ta', Ta, 'umin', umin, 'umax', umax, ...
+           'Kx', Kx, 'Kz', Kz, 'Ki', Kid, 'Nb', Nbd, ...
+           'Aos', Aod, 'Bos', Bod, 'Cos', Cod, 'Ls', Ld, 'Dps', Dps, ...
+           'AoD', AodD, 'BoD', BodD, 'CoD', CodD, 'LD', LdD, 'DpD', DpD);
+refq = @(t) PO + 5*(2*mod(floor(t/400), 2) - 1);              % começa em PO − 5, troca a cada 400 s
+pert = @(t) -(AMP_DC/Kp)*(t >= 1000) ...
+            - (AMP_W/Kp)*sin(w0*(t - 1800)).*(t >= 1800 & t < 3000);
+rng(1);  ruido = RUIDO*randn(1, ceil(T_FIM/Ts) + 1);
+sim2 = cell(1, 3);
+for bm = 0:2
+    L_ = sim_obs(D, bm, refq, pert, ruido, T_FIM, 1);
+    sim2{bm + 1} = L_;
+    m = metricas_ensaio(L_, PO, Ts, umin, umax);
+    fprintf(['Ensaio simulado, b %d (%s): Tr(10 °C) = %.1f s, Mp = %.1f %%, degrau de W: queda %+.2f °C e ' ...
+             'repique %+.2f °C, erro na senoide ±%.2f °C, d̂ com cooler constante %.0f (real %.0f), saturado %.0f s\n'], ...
+            bm, NOME_B{bm + 1}, m.Tr, m.Mp, m.queda, m.repique, m.sen, m.dc, -AMP_DC/Kp, m.sat);
+end
+fprintf('  (com ruído de %.2f °C; o degrau de 10 °C satura u: Tr e Mp de projeto vêm do degrau pequeno abaixo)\n', RUIDO);
+
+% Degrau pequeno (2 °C) sem perturbação e sem ruído, com b 2: confere Tr e Mp sem saturar (Etapa 2)
+L_ = sim_obs(D, 2, @(t) PO + 2*(t >= 100), @(t) 0, zeros(1, 200), 600, 1);
+td = L_(:,1);  jj = td >= 100;  yn = (L_(jj,2) - PO)/2;  tj = td(jj) - 100;
+fprintf('Degrau de 2 °C (b 2, degrau + senoide): Tr = %.1f s, Mp = %.2f %%, u máximo = %.0f\n', ...
+        tj(find(yn >= 0.9, 1)) - tj(find(yn >= 0.1, 1)), max(0, max(yn) - 1)*100, max(L_(:,4)));
+
+figure('Name', 'Fase 2: ensaio da Fig. 4 simulado (discreto, com atraso, saturação e ruído)', ...
+       'Position', [100 100 1400 800]);
+for bm = 0:2
+    L_ = sim2{bm + 1};
+    subplot(3, 3, 1 + bm); plot(L_(:,1), L_(:,3), 'k--', L_(:,1), L_(:,2)); grid on
+    ylabel('T_p [°C]'); title(sprintf('observador %s', NOME_B{bm + 1})); legend('r', 'y', 'Location', 'best')
+    subplot(3, 3, 4 + bm); plot(L_(:,1), L_(:,4)); yline(umax, 'r--'); grid on; ylabel('u [cont.]')
+    subplot(3, 3, 7 + bm); plot(L_(:,1), L_(:,6), L_(:,1), L_(:,5)); grid on
+    ylabel('[cont.]'); xlabel('t [s]'); legend('perturbação', 'd̂(k+1)', 'Location', 'best')
+end
+sgtitle(sprintf('Discreto (Ts = %.3f s), observador com polos %g× os do processo, AMP\\_W = %g °C', ...
+        Ts, OBS_FATOR, AMP_W))
+if SALVAR_FIG
+    if ~isfolder('outputs/fase2'), mkdir('outputs/fase2'); end
+    exportgraphics(gcf, 'outputs/fase2/proj2cdig_discreto_ensaio.png', 'Resolution', 150);
+end
+
+% Erro y − r dos três casos (o que interessa: degrau de W em 1000 s e senoide de 1800 a 3000 s)
+figure('Name', 'Fase 2: erro de seguimento, b 0 × b 1 × b 2', 'Position', [100 100 1100 520]);
+hold on
+for bm = 0:2, plot(sim2{bm + 1}(:,1), sim2{bm + 1}(:,2) - sim2{bm + 1}(:,3)); end
+hold off; grid on; ylim([-4 3])
+xline([1000 1800 3000], ':', {'degrau W', 'senoide', 'fim senoide'})
+ylabel('y − r [°C]'); xlabel('t [s]')
+legend(strcat('observador', {' '}, NOME_B), 'Location', 'southoutside', 'Orientation', 'horizontal')
+title(sprintf(['Discreto, observador %g×: rejeição do degrau e da senoide ' ...
+               '(picos das trocas de referência fora do quadro)'], OBS_FATOR))
+if SALVAR_FIG
+    exportgraphics(gcf, 'outputs/fase2/proj2cdig_discreto_comparacao.png', 'Resolution', 150);
+end
+
+% ---- Tabela de compromisso dos polos do observador degrau + senoide (b 2) — passos 5 e 8 ----
+% Roteiro, passo 5: refinar a posição dos polos do observador na simulação; passo 8: justificar o
+% compromisso. Para cada fator: ensaio f simulado (degrau de W e senoide), ruído de medida passado a u
+% (σ de u com r constante e sem perturbação) e sobrepasso do degrau de 2 °C com o ganho real ±20 %
+% diferente do modelo (sem ruído). Polos rápidos rejeitam melhor e erram menos com o modelo, mas
+% passam mais ruído para u.
+fprintf('\nCompromisso do observador degrau + senoide (b 2):\n');
+fprintf('  fator | queda / repique W | senoide | σ(u) ruído | σ(Tp) ruído | Mp Kp+20%% | Mp Kp−20%%\n');
+for f = OBS_FATORES
+    Df = D;
+    Df.LD = acker(AodD', CodD', exp(f*[-1/Tp1, -1/Tp2, -1/Tp1, -1/Tp1, -1/Tp1]*Ts))';
+    m = metricas_ensaio(sim_obs(Df, 2, refq, pert, ruido, T_FIM, 1), PO, Ts, umin, umax);
+    Lr = sim_obs(Df, 2, @(t) PO, @(t) 0, ruido, 1500, 1);
+    jr = Lr(:,1) >= 500;
+    mp = zeros(1, 2);  ganhos = [1.2 0.8];
+    for i = 1:2
+        Lg = sim_obs(Df, 2, @(t) PO + 2*(t >= 100), @(t) 0, zeros(1, 200), 700, ganhos(i));
+        mp(i) = max(0, (max(Lg(:,2)) - (PO + 2))/2*100);
+    end
+    marca = '';  if f == OBS_FATOR, marca = '  ← adotado'; end
+    fprintf('  %4g× | %+.2f / %+.2f °C  | ±%.2f °C | %4.0f cont. | %.3f °C    | %5.1f %%  | %5.1f %%%s\n', ...
+            f, m.queda, m.repique, m.sen, std(Lr(jr,4)), std(Lr(jr,2)), mp(1), mp(2), marca);
+end
+
+%% 10. Linhas para o firmware (proj2cdig/firmware/main/proj2cdig_config.h, bloco "modo OBS")
+fd = @(v) sprintf('%.8gf', v);
+fx = @(v) [repmat('(', 1, v < 0), fd(v), repmat(')', 1, v < 0)];   % negativos entre parênteses
+fprintf('\n/* ---- cole no proj2cdig_config.h (gerado pelo proj2cdig_m.m, seção 10) ---- */\n');
+fprintf('#define OBS_TS_MS          %d          /* Ts = Td */\n', round(Ts*1000));
+fprintf('#define OBS_TS_S           %s\n', fd(Ts));
+fprintf('#define OBS_PHI1           %s\n#define OBS_PHI2           %s\n', fx(Phi(1,1)), fx(Phi(2,2)));
+fprintf('#define OBS_GAM1           %s\n#define OBS_GAM2           %s\n', fx(Gam(1)), fx(Gam(2)));
+fprintf('#define OBS_C1             %s\n#define OBS_C2             %s\n', fx(Cp(1)), fx(Cp(2)));
+fprintf('#define OBS_PHIS11         %s\n#define OBS_PHIS12         %s\n', fx(Phis(1,1)), fx(Phis(1,2)));
+fprintf('#define OBS_PHIS21         %s\n#define OBS_PHIS22         %s\n', fx(Phis(2,1)), fx(Phis(2,2)));
+fprintf('#define OBS_K1             %s\n#define OBS_K2             %s\n', fx(Kx(1)), fx(Kx(2)));
+fprintf('#define OBS_KZ             %s\n#define OBS_KI             %s\n#define OBS_NB             %s\n', ...
+        fx(Kz), fx(Kid), fx(Nbd));
+fprintf('#define OBS_L1             %s\n#define OBS_L2             %s\n', fx(Ld(1)), fx(Ld(2)));
+fprintf('#define OBS_L3             %s\n#define OBS_L4             %s\n', fx(Ld(3)), fx(Ld(4)));
+for i = 1:5
+    fprintf('#define OBS_LD%d            %s\n', i, fx(LdD(i)));
+end
+
+
+%% Funções locais (o MATLAB exige que fiquem no fim do script)
+function L = sim_obs(D, bm, refq, pert, ruido, T_FIM, ganho_real)
+% Ensaio simulado como no firmware: planta contínua (passo Ts/nf, atraso Td, ganho real = ganho_real·Kp)
+% e controlador discreto com os dois observadores; bm = comando b (0, 1 ou 2).
+% Saída L = [t, Tp, r, u aplicado, d̂(k+1), perturbação], uma linha por amostra.
+dt = D.Ts/D.nf;
+sysf = c2d(ss(D.Ap, ganho_real*D.Bp, eye(2), 0), dt, 'zoh');
+Phf = sysf.A;  Gmf = sysf.B;
+nd = round(D.Td/dt);
+x  = -D.Ap\(ganho_real*D.Bp)*D.u0;   % processo em equilíbrio com u0 (com o ganho real)
+y0 = D.Cp*x;                          % desvio zero na partida, como no firmware (y0 = Tp de entrada)
+xs = zeros(4,1); xd = zeros(5,1); xi = 0; zu = 0; zv = 0; ud = 0;
+buf = zeros(1, nd + 1);               % desvio de u em trânsito no atraso (Td = nd passos)
+nk = floor(T_FIM/D.Ts);
+L = nan(nk, 6);
+for k = 0:nk-1
+    t = k*D.Ts;
+    y = D.Cp*x - y0 + ruido(min(k+1, numel(ruido)));
+    r = refq(t) - D.Ta - D.y0;
+    e = r - y;
+    if bm == 2, xh = xd; dpred = D.DpD*xd; else, xh = xs; dpred = D.Dps*xs; end
+    dc = (bm > 0)*dpred;
+    uu = D.u0 + D.Nb*r + D.Ki*xi - D.Kx*xh(1:2) - D.Kz*zv - dc;
+    if ~((uu > D.umax && e > 0) || (uu < D.umin && e < 0)), xi = xi + D.Ts*e; end
+    ua = min(max(uu, D.umin), D.umax);  ud = ua - D.u0;
+    xs = D.Aos*xs + D.Bos*zu + D.Ls*(y - D.Cos*xs);
+    xd = D.AoD*xd + D.BoD*zu + D.LD*(y - D.CoD*xd);
+    zu = ud;  zv = ud + dc;
+    L(k+1,:) = [t, y + D.Ta + D.y0, refq(t), ua, dpred, pert(t)];
+    for j = 1:D.nf
+        buf = [buf(2:end) ud];
+        x = Phf*x + Gmf*(D.u0 + buf(1) + pert(t + (j-1)*dt)/ganho_real);  % perturbação em °C de regime
+    end
+end
+end
+
+function m = metricas_ensaio(L, PO, Ts, umin, umax)
+% Métricas do ensaio f: Tr/Mp na troca de 400 s, queda e repique após o degrau de W (1000–1195 s, antes
+% da troca de referência de 1200 s), erro na senoide (janelas 2200–2400 e 2600–2800 s), d̂ médio com o
+% cooler constante (1600–1800 s) e tempo saturado.
+t = L(:,1); y = L(:,2); r = L(:,3); u = L(:,4); e = y - r;
+jj = t >= 400 & t < 800;  tj = t(jj) - 400;  yn = (y(jj) - (PO - 5))/10;
+m.Tr = tj(find(yn >= 0.9, 1)) - tj(find(yn >= 0.1, 1));
+m.Mp = max(0, max(yn) - 1)*100;
+jw = t >= 1000 & t < 1195;
+m.queda = min(e(jw));  m.repique = max(e(jw));
+m.sen = 0;
+for a0 = [2200 2600]
+    js = t >= a0 & t < a0 + 200;
+    m.sen = max(m.sen, (max(e(js)) - min(e(js)))/2);
+end
+m.dc  = mean(L(t >= 1600 & t < 1800, 5));
+m.sat = sum(u >= umax | u <= umin)*Ts;
+end
+

@@ -2,19 +2,23 @@
  * proj2cdig.c — firmware do Prj2CDig (PI anti-windup com observador de perturbações senoidais)
  * ENE0167 Controle Digital · UnB · ESP32-WROOM-32 (ADC interno) + 2x LM35 + transistores
  *
- * Versão da Fase 0: cópia do firmware do Prj1 (proj1cdig/firmware), com todos os modos e comandos
- * dele, mais a faixa do cooler ajustável em tempo real (comando "wp"), para escolher a perturbação
- * senoidal sem regravar. O modo com observador entra na Fase 3 (ver proj2cdig_plano.md).
+ * Cópia do firmware do Prj1 (proj1cdig/firmware), com todos os modos e comandos dele, mais:
+ *   Fase 0: faixa do cooler ajustável em tempo real (comando "wp");
+ *   Fase 3: modo OBS = realimentação de estados + canal PI anti-windup + observador preditor de
+ *           perturbação (comandos n, b, f). Dois observadores rodam juntos: só senoide (b 1) e
+ *           degrau + senoide (b 2, padrão; seção 4.8 do plano). Projeto: proj2cdig_m.m, seções 9 e 10.
  *
  * Um único firmware para todas as fases. O modo é escolhido por comando no serial
  * (115200 8N1, uma linha por comando). Digite "h" para ver a lista.
  *
- * Saída: linhas CSV começando com "D," — lidas pelo proj1cdig_logger.py.
- *   D,t_s,k,modo,u,w,tp,ta,ref,aw
+ * Saída: linhas CSV começando com "D," — lidas pelo proj2cdig_logger.py.
+ *   D,t_s,k,modo,u,w,tp,ta,ref,aw,dhat,obs
  *     t_s  tempo desde o boot [s]         k    índice da amostra no modo atual
- *     modo IDLE|SENS|OPEN|PRBS|CTRL       u    aquecedor [contagens 0..65535, limite U_MAX]
+ *     modo IDLE|SENS|OPEN|PRBS|CTRL|OBS   u    aquecedor [contagens 0..65535, limite U_MAX]
  *     w    cooler [contagens]             tp,ta temperaturas [°C]
- *     ref  referência [°C] (só CTRL)      aw   anti-windup 1/0
+ *     ref  referência [°C] (CTRL e OBS)   aw   anti-windup 1/0
+ *     dhat perturbação estimada d̂(k+1) [contagens de u; negativa = resfria] (só OBS)
+ *     obs  observador em uso: 0 desligado, 1 só senoide, 2 degrau + senoide (só OBS)
  * Linhas que começam com "#" são mensagens.
  */
 #include <stdio.h>
@@ -41,8 +45,8 @@
 /* ======================================================================= */
 /* Estado compartilhado (protegido por g_mtx)                              */
 /* ======================================================================= */
-typedef enum { M_IDLE, M_SENS, M_OPEN, M_PRBS, M_CTRL } mode_t_;
-static const char *MODE_NAME[] = { "IDLE", "SENS", "OPEN", "PRBS", "CTRL" };
+typedef enum { M_IDLE, M_SENS, M_OPEN, M_PRBS, M_CTRL, M_OBS } mode_t_;
+static const char *MODE_NAME[] = { "IDLE", "SENS", "OPEN", "PRBS", "CTRL", "OBS" };
 
 typedef enum { W_OFF, W_CONST, W_SIN, W_TRI } wmode_t_;
 
@@ -51,22 +55,23 @@ static struct {
     bool     restart;      /* comando novo: reinicia contadores do modo */
     int      u_open;       /* OPEN: duty fixo */
     int      prbs_u0, prbs_du, prbs_duracao_bit_s, prbs_tempo_aquecimento_s;
-    float    ref;          /* CTRL */
+    float    ref;          /* CTRL e OBS */
     bool     aw;           /* anti-windup ligado */
+    int      obs_modo;     /* OBS: 0 sem compensação, 1 só senoide, 2 degrau + senoide (comando b) */
     float    K, z0;        /* PI */
     wmode_t_ wmode;
     int      w_const;
     int      w_off, w_amp; /* senoide/triangular = w_off ± w_amp (comando wp) */
     int      w_pert;       /* nível da perturbação constante do ensaio "e" */
     int64_t  w_t0_us;      /* início da perturbação periódica */
-    bool     ensaio;       /* ensaio do roteiro (comando e) em andamento */
+    bool     ensaio;       /* ensaio do roteiro em andamento: comando e (em CTRL) ou f (em OBS) */
     float    e_lo, e_hi;   /* níveis da onda quadrada de referência */
     int      e_meio;       /* meio período da onda quadrada [s] */
 } g = {
     .mode = M_IDLE, .restart = true,
     .prbs_u0 = PRBS_DEFAULT_U0, .prbs_du = PRBS_DEFAULT_DU,
     .prbs_duracao_bit_s = PRBS_DEFAULT_BIT_S, .prbs_tempo_aquecimento_s = PRBS_DEFAULT_T_AQUEC_S,
-    .ref = GROUP_PO_C, .aw = true, .K = PI_K, .z0 = PI_Z0,
+    .ref = GROUP_PO_C, .aw = true, .obs_modo = OBS_MODO_PADRAO, .K = PI_K, .z0 = PI_Z0,
     .wmode = W_OFF, .e_meio = ENSAIO_MEIO_PERIODO_S,
     .w_off = COOLER_OFFSET, .w_amp = COOLER_AMP, .w_pert = COOLER_CONST,
 };
@@ -75,6 +80,7 @@ static SemaphoreHandle_t g_mtx;
 #define UNLOCK() xSemaphoreGive(g_mtx)
 
 static volatile int g_w_now = 0;   /* duty atual do cooler, para o log */
+static const char *OBS_NOME[] = { "desligado", "so senoide", "degrau + senoide" };
 
 /* ======================================================================= */
 /* PWM                                                                     */
@@ -225,6 +231,82 @@ static int pi_step(pi_t *pi, float e, float K, float z0, bool aw, bool *sat)
 }
 
 /* ======================================================================= */
+/* Modo OBS: realimentação de estados + canal PI + observador preditor      */
+/*                                                                          */
+/* Variáveis de desvio em torno do ponto de entrada no modo (u0, y0 = Tp):   */
+/*   y = Tp − y0,  r = ref − y0,  u = u0 + v − d̂.  Ta não entra na lei: a    */
+/*   variação lenta de Ta é perturbação constante por partes.               */
+/* Planta discreta (ZOH, Ts = Td → o u calculado em k age em k+1):           */
+/*   x(k+1) = Φ x(k) + Γ (u(k−1) + d(k))                                    */
+/* Estado do controlador: [x1 x2 | zv = parte nominal de u(k−1) | xi]       */
+/*   v = NB r + KI xi − K1 x̂1 − K2 x̂2 − KZ zv                               */
+/* Dois observadores preditores, sempre rodando (troca de b sem reiniciar), */
+/* entrada conhecida = u aplicado (saturado) em k−1:                        */
+/*   S (b 0 e b 1): [x1 x2 s1 s2],     d = s1,       s(k+1) = Φs s(k)        */
+/*   D (b 2):       [x1 x2 s0 s1 s2],  d = s0 + s1,  s0(k+1) = s0(k)         */
+/*   x̂(k+1) = Φ x̂ + Γ (u_ap(k−1) − u0 + d̂(k)) + L12 (y − C x̂)               */
+/*   gerador(k+1) = Φgerador · gerador + L (y − C x̂)                        */
+/*   d̂(k+1) = predição (é o d que vai somar com o u calculado agora)        */
+/* zv guarda u_ap(k−1) + d̂ (a parte de u que não é compensação): assim a     */
+/* compensação não volta pelo ganho KZ e a rejeição é exata no modelo.      */
+/* ======================================================================= */
+typedef struct { float x1, x2, s1, s2; } obs_sen_t;            /* observador S */
+typedef struct { float x1, x2, s0, s1, s2; } obs_deg_t;        /* observador D */
+typedef struct { obs_sen_t S; obs_deg_t D; float xi, zu, zv, u0, y0, dhat; bool init; } obs_t;
+
+static float pred_sen(const obs_sen_t *o) { return OBS_PHIS11 * o->s1 + OBS_PHIS12 * o->s2; }
+static float pred_deg(const obs_deg_t *o) { return o->s0 + OBS_PHIS11 * o->s1 + OBS_PHIS12 * o->s2; }
+
+static void upd_sen(obs_sen_t *o, float y, float zu)
+{
+    float innov = y - (OBS_C1 * o->x1 + OBS_C2 * o->x2);
+    float ue = zu + o->s1;                                  /* u_ap(k−1) + d̂(k) na entrada da planta */
+    float x1 = OBS_PHI1 * o->x1 + OBS_GAM1 * ue + OBS_L1 * innov;
+    float x2 = OBS_PHI2 * o->x2 + OBS_GAM2 * ue + OBS_L2 * innov;
+    float s1 = OBS_PHIS11 * o->s1 + OBS_PHIS12 * o->s2 + OBS_L3 * innov;
+    float s2 = OBS_PHIS21 * o->s1 + OBS_PHIS22 * o->s2 + OBS_L4 * innov;
+    o->x1 = x1; o->x2 = x2; o->s1 = s1; o->s2 = s2;
+}
+
+static void upd_deg(obs_deg_t *o, float y, float zu)
+{
+    float innov = y - (OBS_C1 * o->x1 + OBS_C2 * o->x2);
+    float ue = zu + o->s0 + o->s1;
+    float x1 = OBS_PHI1 * o->x1 + OBS_GAM1 * ue + OBS_LD1 * innov;
+    float x2 = OBS_PHI2 * o->x2 + OBS_GAM2 * ue + OBS_LD2 * innov;
+    float s0 = o->s0 + OBS_LD3 * innov;
+    float s1 = OBS_PHIS11 * o->s1 + OBS_PHIS12 * o->s2 + OBS_LD4 * innov;
+    float s2 = OBS_PHIS21 * o->s1 + OBS_PHIS22 * o->s2 + OBS_LD5 * innov;
+    o->x1 = x1; o->x2 = x2; o->s0 = s0; o->s1 = s1; o->s2 = s2;
+}
+
+static int obs_step(obs_t *o, float tp, float ref, bool aw, int modo, bool *sat)
+{
+    if (o->init) { o->y0 = tp; o->init = false; }     /* primeira leitura do modo: y = 0 */
+    float y = tp - o->y0, r = ref - o->y0, e = r - y;
+    bool D = (modo == 2);
+    float x1 = D ? o->D.x1 : o->S.x1, x2 = D ? o->D.x2 : o->S.x2;
+    float dpred = D ? pred_deg(&o->D) : pred_sen(&o->S);
+    float dc = modo ? dpred : 0.0f;
+    float v = OBS_NB * r + OBS_KI * o->xi - OBS_K1 * x1 - OBS_K2 * x2 - OBS_KZ * o->zv;
+    float u = o->u0 + v - dc;
+    bool hi = u > U_MAX, lo = u < U_MIN;
+    *sat = hi || lo;
+    bool freeze = aw && ((hi && e > 0) || (lo && e < 0));   /* integração condicional, como no Prj1 */
+    if (!freeze) o->xi += OBS_TS_S * e;
+    if (hi) u = U_MAX;
+    if (lo) u = U_MIN;
+    int ui = (int)lroundf(u);
+
+    upd_sen(&o->S, y, o->zu);
+    upd_deg(&o->D, y, o->zu);
+    o->zu = (float)ui - o->u0;
+    o->zv = o->zu + dc;
+    o->dhat = dpred;
+    return ui;
+}
+
+/* ======================================================================= */
 /* Tarefa do cooler: atualiza a perturbação a cada 200 ms, independente de Ts */
 /* ======================================================================= */
 static void cooler_task(void *arg)
@@ -254,6 +336,7 @@ static void cooler_task(void *arg)
 static void control_task(void *arg)
 {
     pi_t pi = { 0 };
+    obs_t ob = { 0 };
     int u = 0, k = 0, prbs_u = 0, prbs_bit = 0;
     int64_t t_ens0 = 0; int fase = -1; float ise = 0; bool ise_ok = false;   /* ensaio do roteiro */
     TickType_t last = xTaskGetTickCount();
@@ -264,11 +347,11 @@ static void control_task(void *arg)
         bool restart = g.restart; g.restart = false;
         int u_open = g.u_open;
         int u0 = g.prbs_u0, du = g.prbs_du, duracao_bit_s = g.prbs_duracao_bit_s, tempo_aquecimento_s = g.prbs_tempo_aquecimento_s;
-        float ref = g.ref, K = g.K, z0 = g.z0; bool aw = g.aw;
+        float ref = g.ref, K = g.K, z0 = g.z0; bool aw = g.aw; int obs_modo = g.obs_modo;
         bool ensaio = g.ensaio; float e_lo = g.e_lo, e_hi = g.e_hi; int e_meio = g.e_meio;
         UNLOCK();
 
-        int period_ms = (m == M_CTRL) ? CTRL_TS_MS : 1000;   /* Ti = 1 s; Ts no controle */
+        int period_ms = (m == M_CTRL) ? CTRL_TS_MS : (m == M_OBS) ? OBS_TS_MS : 1000;   /* Ti = 1 s; Ts no controle */
 
         if (restart) {
             k = 0;
@@ -276,6 +359,11 @@ static void control_task(void *arg)
             if (m == M_CTRL) pi.I = (float)u;   /* partida sem solavanco: começa no u atual */
             if (m == M_PRBS) { prbs_bit = 1; prbs_u = u0; }
             if (m == M_CTRL && ensaio) { t_ens0 = esp_timer_get_time(); fase = -1; ise = 0; ise_ok = false; }
+            if (m == M_OBS) {                    /* partida sem solavanco: desvio em torno do u atual */
+                memset(&ob, 0, sizeof ob);
+                ob.u0 = (float)u; ob.init = true;
+                if (ensaio) { t_ens0 = esp_timer_get_time(); fase = -1; }
+            }
         }
 
         float tp, ta;
@@ -339,6 +427,38 @@ static void control_task(void *arg)
             }
             u = pi_step(&pi, e, K, z0, aw, &sat);
             break; }
+        case M_OBS: {
+            bool sat;
+            if (ensaio) {                        /* ensaio da Fig. 4 do roteiro Prj2 (comando f) */
+                double te = (esp_timer_get_time() - t_ens0) / 1e6;
+                if (te >= ENSAIO2_T_FIM_S) {
+                    ref = e_lo;
+                    LOCK(); g.ensaio = false; g.ref = e_lo; g.wmode = W_OFF; UNLOCK();
+                    printf("#ENSAIO2 concluido (observador %s)\n", OBS_NOME[obs_modo]);
+                    ensaio = false;
+                } else {
+                    ref = (((int)(te / e_meio)) % 2 == 0) ? e_lo : e_hi;
+                    int f = te < ENSAIO2_T_CONST1_S ? 0 : te < ENSAIO2_T_SIN_S ? 1 : te < ENSAIO2_T_CONST2_S ? 2 : 3;
+                    LOCK();
+                    g.ref = ref;
+                    if (f != fase) {
+                        g.w_t0_us = esp_timer_get_time();
+                        if (f == 0) g.wmode = W_OFF;
+                        else if (f == 2) g.wmode = W_SIN;
+                        else { g.wmode = W_CONST; g.w_const = g.w_pert; }
+                    }
+                    UNLOCK();
+                    if (f != fase) {
+                        static const char *NOME[] = { "cooler desligado", "perturbacao constante",
+                                                      "perturbacao senoidal", "perturbacao constante" };
+                        printf("#ENSAIO2 t=%.0f s: %s\n", te, NOME[f]);
+                        fase = f;
+                    }
+                }
+            }
+            if (isnan(tp)) break;                /* sem leitura: mantém u (o observador não avança) */
+            u = obs_step(&ob, tp, ref, aw, obs_modo, &sat);
+            break; }
         }
 
         /* proteção térmica */
@@ -350,9 +470,10 @@ static void control_task(void *arg)
         heater_set(u);
 
         if (m != M_IDLE)
-            printf("D,%.3f,%d,%s,%d,%d,%.3f,%.3f,%.2f,%d\n",
+            printf("D,%.3f,%d,%s,%d,%d,%.3f,%.3f,%.2f,%d,%.1f,%d\n",
                    esp_timer_get_time() / 1e6, k, MODE_NAME[m], clampi(u, U_MIN, U_MAX),
-                   g_w_now, tp, ta, (m == M_CTRL) ? ref : NAN, aw ? 1 : 0);
+                   g_w_now, tp, ta, (m == M_CTRL || m == M_OBS) ? ref : NAN, aw ? 1 : 0,
+                   (m == M_OBS) ? ob.dhat : NAN, (m == M_OBS) ? obs_modo : 0);
         k++;
         xTaskDelayUntil(&last, pdMS_TO_TICKS(period_ms));
     }
@@ -363,7 +484,7 @@ static void control_task(void *arg)
 /* ======================================================================= */
 static void help(void)
 {
-    printf("#--- proj2cdig (Fase 0): comandos (uma linha cada) ---\n"
+    printf("#--- proj2cdig (Fase 3): comandos (uma linha cada) ---\n"
            "# x                      para tudo (aquecedor e cooler em 0)\n"
            "# s                      so le sensores, aquecedor em 0 (log 1 s)\n"
            "# o <u>                  malha aberta, aquecedor fixo em u (0..%d)\n"
@@ -380,15 +501,24 @@ static void help(void)
            "# w0 | wc <w> | ws | wt  cooler: off | constante | senoide | triangular\n"
            "# wp <off> <amp> [cte]   faixa da senoide/triangular (off +- amp, 0..%d) e, opcional,\n"
            "#                        o nivel constante do ensaio e; vale ate reiniciar\n"
+           "# --- Prj2 ---\n"
+           "# n [ref]                modo OBS: estados + canal PI + observador, Ts=%d ms (ref padrao %.1f)\n"
+           "#                        parte do u atual (sem solavanco): entre nele com Tp estavel\n"
+           "# b <0|1|2>              compensacao de d: 0 desligada, 1 so senoide, 2 degrau + senoide\n"
+           "# f [r_baixa r_alta meio_periodo_s]\n"
+           "#                        ensaio da Fig. 4 do Prj2 em OBS: quadrada (padrao %.0f/%.0f, 400 s),\n"
+           "#                        cooler constante em %d s, senoide de %d a %d s, fim em %d s\n"
            "# h                      esta ajuda\n",
-           U_MAX, CTRL_TS_MS, GROUP_PO_C, PWM_FULL);
+           U_MAX, CTRL_TS_MS, GROUP_PO_C, PWM_FULL,
+           OBS_TS_MS, GROUP_PO_C, GROUP_PO_C - ENSAIO2_AMPL_C, GROUP_PO_C + ENSAIO2_AMPL_C,
+           ENSAIO2_T_CONST1_S, ENSAIO2_T_SIN_S, ENSAIO2_T_CONST2_S, ENSAIO2_T_FIM_S);
 }
 
 static void print_state(void)
 {
     LOCK();
-    printf("#ESTADO modo=%s ref=%.2f K=%.4f z0=%.5f aw=%d prbs=[%d %d %d %d] wmode=%d ens=%d wp=[%d %d %d]\n",
-           MODE_NAME[g.mode], g.ref, g.K, g.z0, g.aw, g.prbs_u0, g.prbs_du,
+    printf("#ESTADO modo=%s ref=%.2f K=%.4f z0=%.5f aw=%d obs=%d(%s) prbs=[%d %d %d %d] wmode=%d ens=%d wp=[%d %d %d]\n",
+           MODE_NAME[g.mode], g.ref, g.K, g.z0, g.aw, g.obs_modo, OBS_NOME[g.obs_modo], g.prbs_u0, g.prbs_du,
            g.prbs_duracao_bit_s, g.prbs_tempo_aquecimento_s, g.wmode, g.ensaio,
            g.w_off, g.w_amp, g.w_pert);
     UNLOCK();
@@ -399,7 +529,7 @@ static void handle(char *line)
     char c = line[0], c2 = line[1];
     char *args = line + 1;
     LOCK();
-    if (c && strchr("xsopcrw", c)) g.ensaio = false;   /* qualquer outro modo/ajuste manual encerra o ensaio */
+    if (c && strchr("xsopcrwn", c)) g.ensaio = false;  /* qualquer outro modo/ajuste manual encerra o ensaio */
     switch (c) {
     case 'x': g.mode = M_IDLE; g.restart = true; g.wmode = W_OFF; break;
     case 's': g.mode = M_SENS; g.restart = true; break;
@@ -427,6 +557,18 @@ static void handle(char *line)
         g.ensaio = true; g.wmode = W_OFF; g.mode = M_CTRL; g.restart = true;
         printf("#ENSAIO iniciado: ref %.1f/%.1f C, meio periodo %d s, %d s no total, ISE entre %d e %d s\n",
                a[0], a[1], (int)a[2], ENSAIO_T_FIM_S, ISE_T0_S, ISE_T1_S);
+        break; }
+    case 'n': { float r; if (sscanf(args, "%f", &r) == 1) g.ref = r;
+                g.mode = M_OBS; g.restart = true; break; }
+    case 'b': g.obs_modo = clampi(atoi(args), 0, 2); break;
+    case 'f': {
+        float a[3] = { GROUP_PO_C - ENSAIO2_AMPL_C, GROUP_PO_C + ENSAIO2_AMPL_C, ENSAIO2_MEIO_PERIODO_S };
+        sscanf(args, "%f %f %f", &a[0], &a[1], &a[2]);
+        if (a[2] < 10) { printf("#ERRO meio periodo menor que 10 s\n"); break; }
+        g.e_lo = a[0]; g.e_hi = a[1]; g.e_meio = (int)a[2]; g.ref = a[0];
+        g.ensaio = true; g.wmode = W_OFF; g.mode = M_OBS; g.restart = true;
+        printf("#ENSAIO2 iniciado: ref %.1f/%.1f C, meio periodo %d s, %d s no total, observador %s\n",
+               a[0], a[1], (int)a[2], ENSAIO2_T_FIM_S, OBS_NOME[g.obs_modo]);
         break; }
     case 'k': { float K, z; if (sscanf(args, "%f %f", &K, &z) == 2) { g.K = K; g.z0 = z; } break; }
     case 'w':
@@ -475,9 +617,9 @@ void app_main(void)
     heater_set(0); cooler_set(0);
     ESP_ERROR_CHECK(uart_driver_install(UART_NUM_0, 256, 0, 0, NULL, 0));
 
-    /* o texto "#proj1cdig iniciado" é o que o proj1cdig_logger.py usa para detectar reinício */
-    printf("#proj1cdig iniciado (firmware proj2cdig, Fase 0). U_MAX=%d Ts=%d ms PO=%.1f w0=%.3f "
-           "cooler %d..%d cte %d\n", U_MAX, CTRL_TS_MS, GROUP_PO_C, GROUP_W0_RAD_S,
+    /* o texto "#proj2cdig iniciado" é o que o proj2cdig_logger.py usa para detectar reinício */
+    printf("#proj2cdig iniciado (Fase 3). U_MAX=%d Ts_PI=%d ms Ts_OBS=%d ms PO=%.1f w0=%.3f "
+           "cooler %d..%d cte %d\n", U_MAX, CTRL_TS_MS, OBS_TS_MS, GROUP_PO_C, GROUP_W0_RAD_S,
            COOLER_OFFSET - COOLER_AMP, COOLER_OFFSET + COOLER_AMP, COOLER_CONST);
     esp_err_t e = adc_init();
     if (e != ESP_OK)
@@ -485,7 +627,7 @@ void app_main(void)
                PIN_ADC_TP, PIN_ADC_TA, esp_err_to_name(e));
     else
         printf("#ADC ok: Tp no GPIO%d, Ta no GPIO%d\n", PIN_ADC_TP, PIN_ADC_TA);
-    printf("#H,t_s,k,modo,u,w,tp,ta,ref,aw\n");
+    printf("#H,t_s,k,modo,u,w,tp,ta,ref,aw,dhat,obs\n");
     help();
 
     xTaskCreate(control_task, "ctrl", 4096, NULL, 5, NULL);

@@ -1,7 +1,9 @@
 /*
  * proj2cdig_config.h — tudo o que muda de grupo para grupo ou depois de cada etapa.
  * Prj2CDig · ENE0167 Controle Digital · UnB
- * Fase 0: igual ao proj1cdig_config.h, exceto a perturbação (cooler) e o COOLER_CONST novo.
+ * Igual ao proj1cdig_config.h (modos e comandos do Prj1 continuam valendo), mais:
+ *   - Fase 0: faixa do cooler (COOLER_*) e o nível constante COOLER_CONST;
+ *   - Fase 3: modo OBS (realimentação de estados + canal PI + observador da senoide), seção no fim.
  *
  * Unidade do atuador: CONTAGENS do PWM de 16 bits do aquecedor (0..65535 = 0..12 V médio),
  * como pede o roteiro atualizado (passo 2: "PRBS implementado via PWM 16 bits").
@@ -54,7 +56,7 @@
 #define T_TRIP_C           95.0f
 
 /* ---------------- Grupo (tabela do roteiro, §1) ---------------- */
-/* Grupo 2: P.O. 50 °C, Mp 10 %, Tp 25 s, w0 0,065 rad/s (período 96,7 s). */
+/* Grupo 2: P.O. 50 °C, w0 0,065 rad/s (período 96,7 s). Prj1: Mp 10 %, tp 25 s. Prj2: 1ª ordem, Tr 30 s. */
 #define GROUP_PO_C         50.0f
 #define GROUP_W0_RAD_S     0.065f
 
@@ -98,3 +100,61 @@
 #define ENSAIO_T_FIM_S         3600
 #define ISE_T0_S               2100
 #define ISE_T1_S               3000
+
+/* ======================================================================= */
+/* Prj2 — modo OBS (comandos n, b, f). Valores impressos pela seção 10 do   */
+/* proj2cdig_m.m (projeto discreto da seção 9): ao mudar o projeto, copie    */
+/* de lá as linhas OBS_* e regrave.                                         */
+/* ======================================================================= */
+/* Modelo (PRBS de 12/11/2026, y = Tp − Ta): Kp = 0,00220058 °C/cont, Tz = 321,05 s,
+ * Tp1 = 441,96 s, Tp2 = 32,77 s, Td = 5,486 s. Forma modal, ZOH com Ts = Td (atraso = 1 amostra).
+ * Polos do controlador em z: e^(p1·Ts) (cancelado por NB), zero da planta (cancela), e^(3·p1·Ts), 0
+ * (p1 = −2,2/(3·Tr), Tr = 30 s). Observadores: 16 × os polos do processo, mapeados por e^(s·Ts)
+ * (o script do professor usa 12; 16 saiu do refino do passo 5, ver a tabela da seção 9 e o plano, 4.8).
+ * Simulação (seção 9): Tr ≈ 27,4 s e Mp = 0 no degrau de 2 °C; senoide em w0 rejeitada; degrau do
+ * cooler: queda −1,6 °C e repique +1,5 °C com b 2, −2,4/+1,0 com b 1, −1,7/+0,5 com b 0. */
+#define OBS_TS_MS          5486          /* Ts = Td */
+#define OBS_TS_S           5.486f
+/* planta discreta: x(k+1) = diag(PHI1, PHI2)·x(k) + [GAM1; GAM2]·(u(k−1) + d(k)),  y = C1·x1 + C2·x2 */
+#define OBS_PHI1           0.98766373f
+#define OBS_PHI2           0.84585055f
+#define OBS_GAM1           0.011997761f
+#define OBS_GAM2           0.011115953f
+#define OBS_C1             0.00066859308f
+#define OBS_C2             0.021499091f
+/* gerador da senoide em w0, discretizado exatamente: s(k+1) = PHIS·s(k), d = s1 */
+#define OBS_PHIS11         0.93709264f
+#define OBS_PHIS12         5.3704736f
+#define OBS_PHIS21         (-0.022690251f)
+#define OBS_PHIS22         0.93709264f
+/* controle: u = u0 + NB·r + KI·xi − K1·x̂1 − K2·x̂2 − KZ·zv − d̂(k+1),   xi(k+1) = xi + Ts·(r − y) */
+#define OBS_K1             1.300549f
+#define OBS_K2             25.894272f
+#define OBS_KZ             0.30717973f
+#define OBS_KI             30.676304f
+#define OBS_NB             1340.9649f
+/* observador preditor só senoide (b 1), estado [x1 x2 s1 s2], d = s1 */
+#define OBS_L1             402.01451f
+#define OBS_L2             42.357245f
+#define OBS_L3             1015.7859f
+#define OBS_L4             (-75.184989f)
+/* observador preditor degrau + senoide (b 2), estado [x1 x2 s0 s1 s2], d = s0 + s1, s0(k+1) = s0(k).
+ * O modo constante evita que o degrau do cooler seja tomado por início de senoide (plano, seção 4.8). */
+#define OBS_LD1            (-3183.5892f)
+#define OBS_LD2            162.24317f
+#define OBS_LD3            1862.2822f
+#define OBS_LD4            1502.3893f
+#define OBS_LD5            (-35.415113f)
+
+#define OBS_MODO_PADRAO    2             /* b ao ligar a placa: 0 desligado, 1 só senoide, 2 degrau + senoide */
+
+/* ---------------- Ensaio da Fig. 4 do roteiro Prj2 — comando "f" ----------------
+ * Referência em onda quadrada P.O. − AMPL / P.O. + AMPL (começa embaixo), meio período 400 s.
+ * Cooler: desligado até T_CONST1, constante (COOLER_CONST) até T_SIN, senoide (COOLER_OFFSET ±
+ * COOLER_AMP, w0) até T_CONST2, constante até T_FIM. */
+#define ENSAIO2_AMPL_C         5.0f
+#define ENSAIO2_MEIO_PERIODO_S 400
+#define ENSAIO2_T_CONST1_S     1000
+#define ENSAIO2_T_SIN_S        1800
+#define ENSAIO2_T_CONST2_S     3000
+#define ENSAIO2_T_FIM_S        3600

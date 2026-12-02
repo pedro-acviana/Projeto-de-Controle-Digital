@@ -40,8 +40,8 @@ Fonte: `Referencias/Prj2CDig/Prj2CDig.pdf` (roteiro), `Prj2CDig_m.m` e `Prj2CDig
 | Unidade do atuador | **contagens** de 16 bits (0–65535), limitadas a **U_MAX = 21000** |
 | Ponto de operação | u0 = 10200 contagens → Tp ≈ 50 °C |
 | Modelo (PRBS de 12/11/2026, `proj1cdig/outputs/E/modelo_identificado.mat`) | y = Tp − Ta; **Kp = 0,0022006 °C/cont., Tz = 321,05 s, Tp1 = 441,96 s, Tp2 = 32,77 s, Td = 5,486 s**; fit 92,8 % (MATLAB) e 91,3 % em todos os dados |
-| Firmware | `proj1cdig/firmware/` (ESP-IDF). Modos IDLE/SENS/OPEN/PRBS/CTRL, ensaio `e`, cooler `w0/wc/ws/wt`. `proj2cdig/firmware/` = cópia com `wp` (faixa do cooler em tempo real) |
-| Logger | `proj1cdig/proj1cdig_logger.py` (+ `proj1cdig_plot.py`), CSV `t_s,k,modo,u,w,tp,ta,ref,aw,pc_time` |
+| Firmware | `proj1cdig/firmware/` (ESP-IDF). Modos IDLE/SENS/OPEN/PRBS/CTRL, ensaio `e`, cooler `w0/wc/ws/wt`. `proj2cdig/firmware/` = cópia com `wp` (Fase 0) e o modo OBS (Fase 3) |
+| Logger | Prj1: `proj1cdig/proj1cdig_logger.py`, CSV `t_s,k,modo,u,w,tp,ta,ref,aw,pc_time`. Prj2: `proj2cdig/proj2cdig_logger.py`, com `dhat,obs` a mais |
 | Sequência de ensaios | `instrução.md` na raiz |
 
 Modelo:
@@ -125,24 +125,136 @@ Ao = [A   B·Cs]       Co = [C   0 0]
 ```
 
 Os ganhos L saem de `acker(Ao', Co', polos)'`. O professor usa polos em 12× os do processo
-(`12*[−1/Tp1, −1/Tp2, −1/Tp1, −1/Tp1]`): é o ponto de partida, a ser ajustado. Polos rápidos demais
+(`12*[−1/Tp1, −1/Tp2, −1/Tp1, −1/Tp1]`): é o ponto de partida. No discreto adotamos **16×** (justificativa na 4.9). Polos rápidos demais
 amplificam o ruído do sensor; lentos demais demoram a "aprender" a senoide.
 O primeiro estado do gerador é **d̂**, a perturbação estimada, que é subtraída de u.
 
-### 4.6 Discretização (o que o roteiro chama de "não trivial")
-- **Ts = Td**: o atraso vira **exatamente uma amostra**, representada por um estado extra
-  `u_atrasado(k) = u(k−1)`, conhecido (é o que foi aplicado).
-- Processo e gerador discretizados por ZOH; o gerador vira uma rotação exata
-  `Φs = expm(As·Ts)`.
-- Polos do controlador e do observador levados para z por `z = e^(s·Ts)`; o polo extra do atraso
-  em z = 0 (resposta mais rápida possível).
+### 4.6 Discretização (o que o roteiro chama de "não trivial") — feita na Fase 2
+- **Ts = Td = 5,486 s**: o atraso vira **exatamente uma amostra**, um estado extra `zv(k) = u(k−1)`,
+  conhecido (é o que foi aplicado). O u calculado em k só chega ao processo em k+1.
+- Processo discretizado por ZOH: `Φ = diag(0,98766, 0,84585)`, `Γ = [0,011998; 0,011116]`. O zero do
+  processo vira `zz = 0,98306` (= e^(−Ts/Tz)). O gerador vira uma rotação exata `Φs = expm(As·Ts)`.
 - Integrador discreto: `xi(k+1) = xi(k) + Ts·(r − y(k))`.
+- Estado aumentado do controlador `[x1 x2 | zv | xi]`, polos em z (mesma receita da 4.4):
+
+  | Polo z | Valor | Papel |
+  |---|---|---|
+  | z1 = e^(p1·Ts) | 0,8745 | cancelado pelo zero do canal PI: **Nb = Ki·Ts/(1 − z1)** |
+  | zz | 0,98306 | sobre o zero do processo discreto |
+  | z3 = e^(3·p1·Ts) | 0,6688 | o que sobra: define Tr |
+  | 0 | 0 | estado do atraso |
+
+  Resultado: **K = [1,3005  25,894], Kz = 0,30718, Ki = 30,676, Nb = 1340,96**; Y/R discreto com ganho 1,
+  **Tr = 27,4 s e Mp = 0** (o contínuo da 4.4 tinha Ki = 36,7 e Nb = 1503: o discreto é outro projeto, não emulação).
+- **Observador preditor** do estado `[x1 x2 s1 s2]`, entrada conhecida = u aplicado (saturado) em k−1;
+  polos `e^(16·[−1/Tp1, −1/Tp2, −1/Tp1, −1/Tp1]·Ts)` = 0,820 (triplo) e 0,069 (4.9);
+  **L = [402,01  42,357  1015,8  −75,185]'**. Com o gerador de degrau (4.8), estado [x1 x2 s0 s1 s2] e um polo
+  a mais em 0,820: **L_D = [−3183,6  162,24  1862,3  1502,4  −35,415]'**.
+- **Compensação**: `u(k) = v(k) − d̂(k+1)`, com a *predição* `d̂(k+1) = Cs·Φs·ŝ(k)`, porque o u de agora só
+  encontra a perturbação de k+1.
+- **Detalhe que decide a rejeição**: o estado do atraso que volta por Kz é a parte **nominal** de u(k−1),
+  `zv = u_ap(k−1) + d̂`, sem a compensação. Se a compensação voltasse por Kz, sobraria ±0,3 °C de senoide
+  mesmo no modelo exato (erro encontrado e corrigido na simulação).
 
 ### 4.7 Anti-windup
 Mesmo critério do Prj1 (integração condicional): o integrador **congela** quando u passa de U_MAX
 com erro positivo, ou fica abaixo de 0 com erro negativo. **O observador recebe sempre o u saturado**
 (o que de fato foi aplicado). Senão ele "acha" que o aquecedor fez mais do que fez e a estimativa
 diverge.
+
+### 4.8 Limitação encontrada e melhoria: observador de degrau + senoide (implementado, `b 2`)
+**O problema.** O gerador do observador só sabe produzir senoide em ω0: em z ele tem dois polos em
+e^(±jω0·Ts) e **nenhum em z = 1** (o modo constante). Quando o cooler liga em degrau (t = 1000 s do ensaio),
+o observador "explica" o degrau como o começo de uma senoide: d̂ dá um pico de ~6000 contagens e oscila por
+~200 s até morrer, e a compensação −d̂ empurra u na direção errada nesse intervalo. Quem acaba rejeitando o
+degrau é o integrador do canal PI, mais devagar. Resultado nas simulações (contínua e discreta, seções 8 e 9):
+
+| Degrau de W em 1000 s (ref. 45 °C) | Queda máxima de Tp |
+|---|---|
+| observador desligado | −1,8 °C |
+| observador ligado (só senoide) | **−3,6 °C** (o dobro) |
+
+O mesmo aparece na Fig. 4 do roteiro (círculo laranja em t = 1000 s, mais fundo que na Fig. 3): é uma
+característica da estrutura, não erro de projeto. Mas a especificação pede rejeitar **também** perturbações
+constantes por partes, e com o observador só de senoide o degrau fica pior que sem observador.
+Um segundo sintoma: o nível médio de d̂ não estima o nível do cooler (fica em +2100 com a perturbação real em
+−2550); é um offset do observador, compensado pelo integrador.
+
+**A melhoria.** O próprio roteiro (seção 2) diz que a forma usual é um observador aumentado com geradores de
+**degrau**, rampa e senoide. Acrescentar o gerador de degrau é um estado a mais:
+
+```
+s0(k+1) = s0(k)                       (degrau: polo em z = 1)
+d = s0 + s1                           (perturbação = constante + senoide)
+
+Ao = [Φ   Γ·[1 1 0] ]     estado [x1 x2 | s0 s1 s2],  Co = [C 0 0 0]
+     [0   diag(1, Φs)]     um polo a mais no observador (fator × −1/Tp1, como os outros)
+d̂(k+1) = [1 1 0]·diag(1, Φs)·ŝ(k)
+```
+
+O controlador (K, Kz, Ki, Nb) não muda; só o observador passa de 4 para 5 estados (L com 5 ganhos).
+O integrador continua: ele garante erro zero mesmo se o modelo errar o ganho; o modo constante do observador
+só **antecipa** a compensação.
+
+**Simulação (seção 9 do `.m`; ensaio `f`, ruído de 0,05 °C, mesma lei do firmware; observador 16×, 4.9):**
+
+| | `b 0` desligado | `b 1` só senoide | `b 2` degrau + senoide |
+|---|---|---|---|
+| Degrau do cooler em 1000 s: queda / repique de y − r | −1,7 / +0,5 °C | −2,4 / +1,0 °C | **−1,6 / +1,5 °C** |
+| Senoide residual (2200–2800 s, AMP_W = 2) | ±0,72 °C | ±0,16 °C | ±0,20 °C |
+| Nível de d̂ com o cooler constante (real −2545) | +909 | +909 | **−2539** |
+| Mp do degrau de 2 °C, modelo nominal | 0 % | 0 % | 0 % |
+| Mp do degrau de 2 °C, Kp + 20 % | 0,6 % | 12 % | **4,8 %** |
+| Mp do degrau de 2 °C, Kp − 20 % | 3,4 % | 4,9 % | 11 % |
+| Mp do degrau de 2 °C, Tp1 − 15 % | 0 % | 9 % | **3,2 %** |
+| σ(u) causado pelo ruído de medida | 95 cont. | 141 cont. | 196 cont. |
+
+Ou seja: mantém a rejeição da senoide, faz d̂ estimar a perturbação de verdade (figura do relatório mais fácil
+de ler) e erra menos que o só senoide com Kp maior ou Tp1 menor. **Não** iguala o `b 0` no degrau do cooler:
+a queda é parecida, mas há um repique de +1,5 °C (a estimativa d̂ passa do valor real, ~−6000 contra −2545,
+e a compensação se soma à do integrador por um tempo). Com Kp menor que o modelo o sobrepasso é maior que
+no `b 1`, e u fica mais agitado pelo ruído.
+
+**Situação: implementado (02/12/2026), com o observador 16× (4.9).**
+- `proj2cdig_m.m`, seção 9: os dois observadores (`Ld` e `LdD`), ensaio simulado com `b 0`, `b 1` e `b 2`
+  (figura de 3 colunas e figura do erro dos três casos), degrau de 2 °C com `b 2`; seção 10 imprime também
+  `OBS_LD1..OBS_LD5`.
+- Firmware: os dois observadores rodam sempre, em paralelo (trocar o `b` não exige reiniciar o modo);
+  `b 0` sem compensação, `b 1` só senoide, **`b 2` degrau + senoide (padrão ao ligar)**. A coluna `obs` do
+  CSV grava 0/1/2. Testado em C (float) contra planta contínua: queda −1,58 °C com `b 2` contra −2,38 °C
+  com `b 1` e −1,71 °C com `b 0`; senoide ±0,001 °C com `b 1` e `b 2`.
+- Na bancada, ensaiar `b 2` (principal) e `b 0`; `b 1` é opcional, para mostrar no relatório por que o
+  modo constante foi acrescentado.
+
+### 4.9 Por que 16× os polos do processo no observador
+**O que o roteiro pede.** O roteiro não fixa os polos do observador. O passo 5 manda *"verificar o projeto
+discreto na simulação. Refinar, ajustando a posição dos polos do controlador, dos polos do observador, ponto de
+operação, saturação, amplitude das perturbações etc."* e o passo 8 manda *"justificar o compromisso adotado,
+caso não seja possível atender a todas as especificações"*. Os 12× vêm do `Prj2CDig_m.m` do professor, como
+ponto de partida para o contínuo sem atraso; o refino é tarefa do grupo.
+
+**O compromisso.** O observador precisa ser rápido o bastante para "aprender" a perturbação antes que ela
+afete Tp, mas cada aumento de velocidade passa mais ruído do sensor para u. A seção 9 do `.m` imprime a
+tabela (observador degrau + senoide, ensaio `f` simulado, ruído de 0,05 °C):
+
+| Fator | Polos em z | Degrau de W: queda / repique | Senoide | σ(u) por ruído | σ(Tp) | Mp, Kp + 20 % | Mp, Kp − 20 % |
+|---|---|---|---|---|---|---|---|
+| 12 (professor) | 0,862 / 0,134 | −1,9 / +2,0 °C | ±0,16 °C | 138 cont. | 0,066 °C | 8,6 % | 11 % |
+| **16 (adotado)** | 0,820 / 0,069 | **−1,6 / +1,5 °C** | ±0,20 °C | 207 cont. | 0,077 °C | **4,8 %** | 11 % |
+| 20 | 0,780 / 0,035 | −1,6 / +1,2 °C | ±0,23 °C | 274 cont. | 0,090 °C | 4,7 % | 9,6 % |
+
+**Argumentos para o 16×** (texto para o relatório):
+1. De 12× para 16×, o repique no degrau do cooler cai de +2,0 para +1,5 °C e o sobrepasso com Kp 20 % acima do
+   modelo cai pela metade (8,6 → 4,8 %). O fit do modelo é ~92 %: erro de ganho dessa ordem é plausível.
+2. De 16× para 20× quase nada melhora (queda igual, Mp com Kp + 20 % igual), mas o ruído em u sobe mais 30 %:
+   o ganho marginal deixa de compensar.
+3. O ruído em u com 16× (σ ≈ 200 contagens) é ~1 % de U_MAX e o efeito em Tp é pequeno (σ 0,077 contra
+   0,05 °C do próprio sensor): continua dentro da resolução de 0,1 °C pedida.
+4. Com Ts = Td = 5,486 s, os polos em z ficam em 0,82 (constante de tempo ≈ 28 s ≈ 5 amostras), ainda longe da
+   origem: não há ganho de observador que só funcione no papel. A constante de tempo é menor que um terço do
+   período da senoide (97 s), então d̂ converge em ~1 período.
+5. A ressalva que fica: com Kp **abaixo** do modelo (−20 %) o sobrepasso continua ~11 %, com qualquer fator.
+   O degrau de 2 °C da Etapa 2 da bancada mede isso; se aparecer, o relatório discute com os dados reais.
 
 ---
 
@@ -177,48 +289,86 @@ tentativa):
 4. Se fraca: `wp 900 123` (777..1023). Se deformada pelo salto 900–1000, recentrar a faixa.
 5. Copiar a faixa final para `COOLER_OFFSET`/`COOLER_AMP` e a amplitude medida *a* para `AMP_W = a/0,31` no `proj2cdig_m.m`.
 
-### Fase 1 — Projeto contínuo no MATLAB (passo 1 do roteiro)
+### Fase 1 — Projeto contínuo no MATLAB (passo 1 do roteiro) — script pronto (seções 0–8)
 - Criar `proj2cdig/proj2cdig_m.m` a partir de `Referencias/Prj2CDig/Prj2CDig_m.m` (copiar, nunca editar o original).
 - Substituir: modelo da tabela da seção 3 (ou carregar `modelo_identificado.mat`), `umax = 21000`, `w0 = 0.065`,
   `PO = 50`, Ta medida, polos da seção 4.4.
 - Copiar `Prj2CDig.slx` para `proj2cdig/` e simular.
 - **Critério**: Tr ≈ 30 s, Mp = 0, perturbação senoidal rejeitada em regime, d̂ acompanhando a senoide.
-- **Entrega**: figuras da simulação contínua, com observador ligado e desligado.
+- **Entrega**: figuras da simulação contínua, com observador ligado e desligado (o `.slx` do professor só tem
+  o gerador de senoide; o de degrau entra no discreto, 4.8).
 
-### Fase 2 — Projeto discreto (passos 2 a 5)
-- No mesmo `.m`, seção nova: c2d (ZOH) com Ts = Td, estado do atraso, gerador discreto, K/Ki/Nb e L no plano z.
-- Simulação discreta **com atraso e anti-windup** (Simulink ou laço em MATLAB/Python), incluindo saturação em 0..21000.
-- Refinar polos do controlador e do observador, amplitude da perturbação e P.O.
-- **Critério**: os mesmos da Fase 1, agora com atraso e saturação; u dentro de 0..21000 em regime.
-- **Entrega**: matrizes discretas finais impressas no formato `#define` (como a seção 8 do `proj1cdig_m.m`).
+### Fase 2 — Projeto discreto (passos 2 a 5) — feita (02/12/2026, sem dados de bancada novos)
+- `proj2cdig_m.m`, **seção 9**: c2d (ZOH) com Ts = Td, estado do atraso, gerador discreto, K/Kz/Ki/Nb e L no
+  plano z (números na 4.6), e uma simulação do ensaio `f` (Fig. 4) com **planta contínua, atraso, saturação
+  0..21000, integração condicional e ruído de 0,05 °C**, com `b 0`, `b 1` e `b 2` (4.8), mais um degrau
+  pequeno de 2 °C. **Seção 10**: imprime as linhas `OBS_*` para o `proj2cdig_config.h`.
+- `proj2cdig_sim.py`: as mesmas contas em Python (conferência independente; bate com o MATLAB). A lei do
+  firmware também foi testada em C (float) contra uma planta contínua: senoide rejeitada (±0,00 °C contra
+  ±1,30 °C sem compensação).
+- Resultados (modelo nominal):
 
-### Fase 3 — Firmware (passo 6)
-- `proj2cdig/firmware/` já existe (Fase 0): cópia do Prj1 + `wp <off> <amp> [cte]` + `COOLER_CONST`. Na Fase 3 acrescentar o modo com observador.
-- Novo modo (sugestão `OBS`) com período `OBS_TS_MS = round(Td·1000)`, mantendo todos os modos do Prj1.
-- Lei por amostra, em variáveis de desvio (y = Tp − Ta − y0, u em torno de u0):
+  | Caso | Tr | Mp | Erro em w0 na senoide | Obs. |
+  |---|---|---|---|---|
+  | Degrau de 2 °C, sem ruído | 27,4 s | 0 % | — | u máx. 13 200, não satura |
+  | Ensaio `f`, `b 0` desligado | 44 s* | ~1 % | ±0,7 a 1,4 °C** | degrau de W: −1,7 / +0,5 °C |
+  | Ensaio `f`, `b 1` só senoide | 44 s* | ~1 % | ±0,16 °C (só ruído) | degrau de W: −2,4 / +1,0 °C (4.8) |
+  | Ensaio `f`, `b 2` degrau + senoide | 44 s* | ~1 % | ±0,20 °C (só ruído) | degrau de W: −1,6 / +1,5 °C |
+
+  \* o degrau de 10 °C do ensaio satura u (Nb·10 ≈ 13 400 contagens de salto): Tr maior que 30 s é esperado
+  e o anti-windup atua; Tr e Mp de projeto se medem no degrau pequeno.
+  \*\* depende de AMP_W (perturbação senoidal ainda não medida).
+- **Polos do observador: 16× os do processo** (o professor usa 12×), escolhidos pela tabela de compromisso
+  da seção 9 (4.9). O observador deixa a malha **mais sensível a erro de modelo** (sobrepasso com `b 1`/`b 2`
+  que não aparece com `b 0`); a tabela da 4.8 mostra quanto. O extra de ~0,4 s da média do ADC (amostra lida
+  antes de aplicar u) quase não pesa (Mp de 1 % com Td + 0,4 s).
+- **Ajustar com a bancada** (Fase 0B e ensaios): AMP_W (amplitude real da senoide), u0/Ta do dia, e o fator
+  do observador (20×) se aparecer sobrepasso no degrau de 2 °C com `b 2`.
+
+### Fase 3 — Firmware (passo 6) — feita (compila sem avisos no ESP-IDF 5.3; falta gravar e testar)
+- `proj2cdig/firmware/`: todos os modos e comandos do Prj1, `wp` da Fase 0 e o **modo OBS**, com período
+  `OBS_TS_MS = 5486`. Constantes no fim do `proj2cdig_config.h` (bloco gerado pela seção 10 do `.m`).
+- Lei por amostra, em variáveis de desvio em torno do ponto de entrada no modo (u0 = u atual, y0 = Tp da
+  primeira leitura; Ta não entra na lei, a variação lenta dela é perturbação que o integrador absorve):
 
   ```
-  1. lê Tp, Ta → y(k)
-  2. observador:   x̂(k+1) = Φo·x̂(k) + Γo·u_ap(k−1) + L·(y(k) − Co·x̂(k))
-  3. integrador:   se não (u>U_MAX e e>0) e não (u<0 e e<0): xi += Ts·(r − y)
-  4. controle:     u = u0 + Nb·r_desvio + Ki·xi − K·x̂_proc − obs_on·d̂
-  5. u_ap = sat(u, 0, U_MAX) → PWM;  guardar u_ap para o próximo passo
+  1. lê Tp → y = Tp − y0,  r = ref − y0,  e = r − y
+  2. d̂(k+1) = predição do observador escolhido (b 1: Φs(1,:)·ŝ; b 2: ŝ0 + Φs(1,:)·[ŝ1 ŝ2]);  dc = 0 se b 0
+  3. v = Nb·r + Ki·xi − K1·x̂1 − K2·x̂2 − Kz·zv;   u = u0 + v − dc
+  4. integração condicional: xi += Ts·e, exceto (u > U_MAX e e > 0) ou (u < 0 e e < 0) com a 1
+  5. u_ap = sat(u, 0, U_MAX) → PWM
+  6. os dois observadores (S só senoide e D degrau + senoide) avançam com o mesmo u_ap(k−1) e y:
+     x̂ ← Φ·x̂ + Γ·(u_ap(k−1) − u0 + d̂(k)) + L12·(y − C·x̂);  gerador ← Φgerador·gerador + L·(y − C·x̂)
+  7. zu = u_ap − u0;  zv = zu + dc
   ```
 
-- Comandos novos: `b 0|1` (observador da senoide desligado/ligado; sugestão de letra) e um perfil automático de 1 h
-  no estilo do `e` (degrau de perturbação constante em 1000 s, senoide `ws` a partir de 1800 s, Fig. 4 do roteiro).
-- CSV com colunas extras: `dhat` (perturbação estimada) e `obs` (0/1). Atualizar o logger para aceitá-las.
+- Comandos novos:
+
+  | Comando | Faz |
+  |---|---|
+  | `n [ref]` | entra no modo OBS (ref padrão 50). Parte do u atual: entrar com Tp estável |
+  | `b 0` / `b 1` / `b 2` | compensação desligada / só senoide / **degrau + senoide (padrão)**. Os observadores continuam estimando em qualquer caso |
+  | `f [r_baixa r_alta meio]` | ensaio da Fig. 4 em OBS, 3600 s: quadrada 45/55 °C a cada 400 s (começa em 45), cooler desligado até 1000 s, `COOLER_CONST` até 1800 s, senoide `COOLER_OFFSET ± COOLER_AMP` até 3000 s, constante até 3600 s |
+  | `r <ref>` | degrau de referência (vale no OBS) |
+
+- Saída `D,t_s,k,modo,u,w,tp,ta,ref,aw,dhat,obs`; mensagem de início `#proj2cdig iniciado (Fase 3)`.
+- Logger novo: `proj2cdig_logger.py` (o do Prj1 descarta as linhas de 12 campos). Figuras: `proj2cdig_plot.py`
+  (mostra −d̂ no painel de u; lê também o CSV da Fase 0). Métricas: `proj2cdig_analise.py`.
 - Gravar de um caminho curto, `C:\cdig\fw2` (o ESP-IDF falha com o caminho longo com espaços).
 
-### Fase 4 — Ensaios (passo 7, ~3 h de bancada)
-1. **Preparo**: `o 10200`, depois o modo OBS em 50 °C até ESTÁVEL.
-2. **Ensaio 1 h com observador desligado** (`b 0`): deve parecer a Fig. 3 do roteiro, com a senoide atenuada mas presente.
-3. **Ensaio 1 h com observador ligado** (`b 1`): deve parecer a Fig. 4, com a senoide rejeitada e d̂ acompanhando.
-4. **Degrau de referência** de 50 para 52 °C sem saturação: medir Tr e confirmar Mp = 0.
+### Fase 4 — Ensaios (passo 7, ~3 h de bancada) — comandos em `proj2cdig_instrucao.md`
+1. **Preparo**: `o 9800` (u0 do dia) até ESTÁVEL perto de 50 °C, depois `n 50` e esperar estabilizar.
+2. **Degrau de referência** de 50 para 52 °C (`r 52`), sem cooler e sem saturar: medir Tr (≈ 27 s) e Mp (≈ 0),
+   com `b 2` e, se der tempo, com `b 0`.
+3. **Ensaio 1 h com observador desligado** (`b 0`, `f`): deve parecer a Fig. 3 do roteiro, com a senoide atenuada mas presente.
+4. **Ensaio 1 h com observador degrau + senoide** (`b 2`, `f`): senoide rejeitada, degrau do cooler como no `b 0`, d̂ acompanhando o cooler.
+5. *Opcional*: **ensaio 1 h só senoide** (`b 1`, `f`): deve parecer a Fig. 4 do roteiro, com a queda maior em 1000 s (4.8).
 - Cada ensaio num CSV próprio em `proj2cdig/dados/`, com `--tag` descritivo.
 
 ### Fase 5 — Análise e entregas
-- Script de análise: Tr, Mp, amplitude residual da senoide (RMS do erro na janela da senoide), d̂ × w aplicado, tempo saturado.
+- Script de análise **pronto** (`proj2cdig_analise.py`): Tr/Mp de cada degrau, erro médio nos patamares de cooler
+  constante, amplitude do erro em w0 nas janelas 2200–2400 e 2600–2800 s, d̂ em w0, tempo saturado, faixa de Ta;
+  queda no degrau de W; figura no estilo da Fig. 4 e comparação dos arquivos (`b 0` × `b 1` × `b 2`).
 - Relatório no template IFAC, vídeo de 5–7 min e apresentação presencial.
 
 ---
@@ -266,7 +416,8 @@ A branch `Prj2CDig` do repositório do Cristiano tem o script e os resultados de
 
 ### 7.4 Ambiente
 - Windows + PowerShell. Porta da ESP em `COMx` (Gerenciador de Dispositivos).
-- Logger: `python proj1cdig_logger.py COMx --tag NOME --cmd "COMANDO"`, rodado dentro da pasta do projeto.
+- Logger: `python proj1cdig_logger.py COMx --tag NOME --cmd "COMANDO"` dentro de `proj1cdig/` (Prj1) e
+  `python proj2cdig_logger.py COMx --tag NOME --cmd "COMANDO"` dentro de `proj2cdig/` (firmware do Prj2, Fase 3).
 - Não abrir `idf.py monitor` e o logger ao mesmo tempo.
 
 ---
@@ -280,21 +431,26 @@ A branch `Prj2CDig` do repositório do Cristiano tem o script e os resultados de
 | Polo sobre −1/Tz e p1 cancelado por Nb | receita do roteiro (passo 3) → Y/R de 1ª ordem |
 | Polo restante em −2,2/Tr | Tr = 30 s do grupo 2 |
 | Observador recebe u saturado | evita divergência da estimativa durante a saturação |
+| Observador com degrau + senoide como padrão (`b 2`) | o só senoide piora o degrau do cooler e o d̂ dele não estima a perturbação (4.8) |
+| Polos do observador 16× os do processo | refino do passo 5: menos repique e menos sensibilidade a erro de ganho que 12×, sem o ruído do 20× (4.9) |
 
 ## 9. Questões em aberto
 
-- [ ] Faixa do cooler para a senoide (Fase 0, parte B): candidata 800..1020, confirmar com `ws`.
-- [ ] Onde a perturbação entra no modelo discreto: antes ou depois do atraso de uma amostra (verificar na simulação).
-- [ ] Polos finais do observador (compromisso entre ruído e velocidade de convergência).
-- [ ] Perfil exato do ensaio de 1 h (degraus de referência além das perturbações?): confirmar com a Fig. 4 do roteiro.
+- [ ] Faixa do cooler para a senoide (Fase 0, parte B): candidata 800..1020, confirmar com `ws`; depois AMP_W.
+- [x] Onde a perturbação entra no modelo discreto: na entrada do processo **sem** o atraso, somada ao u(k−1)
+      que chega em k; por isso a compensação usa a predição d̂(k+1).
+- [x] Polos do observador: 16× os do processo (4.9); 20× se aparecer sobrepasso com `b 2` na bancada.
+- [x] Observador de degrau + senoide (4.8): implementado (`b 2`, padrão); `b 1` mantido para comparação.
+- [x] Perfil do ensaio de 1 h (Fig. 3/4 do roteiro): quadrada P.O. ± 5 °C a cada 400 s começando embaixo,
+      W constante em 1000 s, senoide de 1800 a 3000 s, constante até 3600 s. Implementado no comando `f`.
 
 ## 10. Status
 
 | Fase | Situação |
 |---|---|
 | 0 — Perturbação na bancada | parte A feita (29/11); parte B (teste com `ws`) pendente |
-| 1 — Projeto contínuo | pendente (pré-cálculo da seção 4.4 feito) |
-| 2 — Projeto discreto | pendente |
-| 3 — Firmware | pendente |
+| 1 — Projeto contínuo | script pronto (seções 0–8 do `.m`); rodar no MATLAB e salvar as figuras |
+| 2 — Projeto discreto | feita (seções 9–10 do `.m`, `proj2cdig_sim.py`), com observador de degrau + senoide; ajustar AMP_W/fator com a bancada |
+| 3 — Firmware | feita: modo OBS, `n`/`b 0-2`/`f`, compila; falta gravar e testar na bancada |
 | 4 — Ensaios | pendente |
-| 5 — Análise e entregas | pendente |
+| 5 — Análise e entregas | `proj2cdig_analise.py` pronto (testado com dados simulados); relatório e vídeo pendentes |
