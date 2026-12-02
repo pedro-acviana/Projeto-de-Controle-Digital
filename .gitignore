@@ -14,6 +14,7 @@ __pycache__/
 *.asv
 *.slxc
 slprj/
+proj2cdig/Prj2CDig*.slx
 *.aux
 *.bbl
 *.blg

@@ -12,11 +12,15 @@ reinicia k). O tempo é contado do início desse trecho, como no ensaio "f" (Fig
 --t0 força o início (tempo da placa, coluna t_s).
 
 Métricas impressas:
-  * cada degrau de referência (Tr 10–90 % e Mp nos 150 s seguintes; * = u saturou nesse trecho);
+  * AS DO ROTEIRO (passo 8), no ensaio f: tr (10–90 %), Mp e ts (2 %) no degrau de referência de
+    2800 s, medidos até 3000 s sobre Tp filtrado (média de 3 amostras: tira o ruído do sensor, não
+    o sobrepasso; o Mp do sinal bruto vai entre parênteses), e ISE = Σ (r − y)²·Ts de 2100 a 3000 s;
+  * cada degrau de referência (Tr 10–90 % e Mp nos 150 s seguintes, sobre Tp filtrado; * = u saturou);
   * queda e repique de y − r entre o cooler ligar (1000 s) e a troca de referência (1200 s), e erro médio nos 100 s
     antes do fim de cada patamar com cooler constante (rejeição do degrau de W);
-  * senoide (1800–3000 s no ensaio f): amplitude do erro em w0 por mínimos quadrados e ± pico,
-    nas janelas sem troca de referência (2200–2400 e 2600–2800 s), e amplitude de d̂ em w0;
+  * perturbação periódica (1800–3000 s no ensaio f; triangular no roteiro novo): resíduo ± pico de y − r
+    (filtrado) e componente em w0 por mínimos quadrados, nas janelas sem troca de referência
+    (2100–2400 e 2500–2800 s; especificação < 0,3 °C), e amplitude de d̂ em w0;
   * tempo com u saturado, faixa de Ta.
 Figuras: <csv>_analise.png (painéis como a Fig. 4) e, com dois arquivos, proj2cdig_comparacao.png
 (erro y − r de cada arquivo: b 0 desligado, b 1 só senoide, b 2 degrau + senoide).
@@ -31,7 +35,9 @@ from proj2cdig_plot import ler_csv, COR
 
 W0 = 0.065
 U_MAX = 21000
-JANELAS_SEN = [(2200, 2400), (2600, 2800)]
+JANELAS_SEN = [(2100, 2400), (2500, 2800)]   # sem troca de referência (trocas em 2000, 2400, 2800)
+T_DEGRAU, T_MED_FIM = 2800, 3000             # passo 8 do roteiro
+ISE_T0, ISE_T1 = 2100, 3000
 PATAMARES_CTE = [(1000, 1800), (3000, 3600)]
 NOME_OBS = {0: "desligado", 1: "só senoide", 2: "degrau + senoide"}   # coluna obs = comando b
 JANELA_DEGRAU_S = 150      # Tr e Mp medidos nos primeiros 150 s após a troca de referência
@@ -67,8 +73,31 @@ def amp_w0(t, x):
     return float(np.hypot(c[0], c[1]))
 
 
+def filtra3(y):
+    """Média móvel centrada de 3 amostras (nas pontas, de 2)."""
+    y = np.asarray(y, float); f = np.convolve(y, np.ones(3) / 3, "same")
+    if len(y) > 1:
+        f[0] = y[:2].mean(); f[-1] = y[-2:].mean()
+    return f
+
+
+def metr_degrau(t, y, r0, r1):
+    """tr 10–90 % (interpolado), Mp [%] e ts 2 % de um degrau de r0 para r1."""
+    yn = (np.asarray(y) - r0) / (r1 - r0)
+    def cruz(nv):
+        i = int(np.argmax(yn >= nv))
+        if not (yn >= nv).any(): return np.nan
+        if i == 0: return t[0]
+        return t[i - 1] + (nv - yn[i - 1]) / (yn[i] - yn[i - 1]) * (t[i] - t[i - 1])
+    tr = cruz(0.9) - cruz(0.1)
+    mp = max(0.0, (np.nanmax(yn) - 1) * 100)
+    fora = np.where(np.abs(yn - 1) > 0.02)[0]
+    ts = 0.0 if not len(fora) else (t[fora[-1] + 1] - t[0] if fora[-1] + 1 < len(t) else np.nan)
+    return tr, mp, ts
+
+
 def degraus(s):
-    t, y, r, u = s["tr"], s["tp"], s["ref"], s["u"]
+    t, y, r, u = s["tr"], filtra3(s["tp"]), s["ref"], s["u"]
     trocas = np.where(np.abs(np.diff(r)) > 0.05)[0] + 1
     lim = list(trocas[1:]) + [len(t)]
     res = []
@@ -96,6 +125,18 @@ def analisa(caminho, t0=None):
     obs = int(np.round(np.nanmean(s["obs"]))) if len(s["obs"]) else 0
     print(f"\n=== {Path(caminho).name}  (observador {NOME_OBS.get(obs, obs)}, "
           f"{t[-1]:.0f} s em OBS, Ts = {np.median(np.diff(t)):.3f} s) ===")
+    met = {"obs": obs, "t": t, "e": e}
+    if t[-1] >= T_MED_FIM:                       # métricas do roteiro (ensaio f)
+        j = (t >= T_DEGRAU) & (t < T_MED_FIM)
+        r0, r1 = r[np.searchsorted(t, T_DEGRAU) - 1], r[np.searchsorted(t, T_DEGRAU)]
+        tr_, mp_, ts_ = metr_degrau(t[j], filtra3(y[j]), r0, r1)
+        _, mpb, _ = metr_degrau(t[j], y[j], r0, r1)
+        ji = (t >= ISE_T0) & (t < ISE_T1)
+        dt = np.diff(t, append=t[-1] + np.median(np.diff(t)))
+        ise = float(np.nansum((r[ji] - y[ji]) ** 2 * dt[ji]))
+        met.update(tr=tr_, Mp=mp_, ts=ts_, ISE=ise)
+        print(f"  ROTEIRO — degrau {r0:.0f} → {r1:.0f} °C em {T_DEGRAU} s: tr = {tr_:.1f} s, Mp = {mp_:.1f} % "
+              f"(bruto {mpb:.1f} %), ts = {ts_:.1f} s;  ISE({ISE_T0}–{ISE_T1} s) = {ise:.0f}")
     for g in degraus(s):
         print(f"  degrau {g['r0']:.1f} → {g['r1']:.1f} °C em t = {g['t']:5.0f} s: Tr = {g['tr']:5.1f} s, "
               f"Mp = {g['mp']:4.1f} %{'  * u saturou' if g['sat'] else ''}")
@@ -106,14 +147,15 @@ def analisa(caminho, t0=None):
         j = (t >= b - 100) & (t < b)
         if j.any():
             print(f"  cooler constante ({a}–{b} s): erro médio nos últimos 100 s = {np.nanmean(e[j]):+.3f} °C")
-    met = {"obs": obs, "t": t, "e": e}
     if t[-1] > JANELAS_SEN[-1][1]:
+        ef = filtra3(y) - r
+        res = []
         for a, b in JANELAS_SEN:
             j = (t >= a) & (t < b)
-            ej = e[j] - np.nanmean(e[j])
-            print(f"  senoide {a}–{b} s: erro em w0 = {amp_w0(t[j], e[j]):.3f} °C (± pico {np.ptp(ej) / 2:.3f}, "
-                  f"RMS {np.nanstd(ej):.3f}), d̂ em w0 = {amp_w0(t[j], dh[j]):.0f} cont.")
-        met["amp"] = max(amp_w0(t[(t >= a) & (t < b)], e[(t >= a) & (t < b)]) for a, b in JANELAS_SEN)
+            ej = ef[j] - np.nanmean(ef[j]); res.append(np.ptp(ej) / 2)
+            print(f"  periódica {a}–{b} s: resíduo ±{np.ptp(ej) / 2:.3f} °C (filtrado; esp. < 0,3), "
+                  f"em w0 {amp_w0(t[j], e[j]):.3f} °C, RMS {np.nanstd(ej):.3f}; d̂ em w0 = {amp_w0(t[j], dh[j]):.0f} cont.")
+        met["amp"] = max(res)
     print(f"  u saturado: {np.sum((u >= U_MAX) | (u <= 0)) * np.median(np.diff(t)):.0f} s;  "
           f"Ta = {np.nanmin(ta):.2f}..{np.nanmax(ta):.2f} °C")
     figura(caminho, s)
@@ -138,7 +180,7 @@ def figura(caminho, s, formato="png"):
     ax[2].set_ylabel("w cooler"); ax[2].set_xlabel("t [s] desde o início do trecho OBS")
     for a in ax:
         a.grid(True, alpha=0.3)
-        for x in (1000, 1800, 3000):
+        for x in (1000, 1800, 2100, 2800, 3000):
             if t[-1] > x:
                 a.axvline(x, color="0.6", lw=0.6, ls=":")
     obs = int(np.round(np.nanmean(s["obs"]))) if len(s["obs"]) else 0
@@ -158,14 +200,15 @@ def comparacao(mets, pasta, formato="png"):
     for m in sorted(mets, key=lambda m: m["obs"]):
         rot = f"observador {NOME_OBS.get(m['obs'], m['obs'])}"
         if "amp" in m:
-            rot += f" (erro em w0: {m['amp']:.2f} °C)"
+            rot += f" (resíduo ±{m['amp']:.2f} °C"
+            rot += f", ISE {m['ISE']:.0f})" if "ISE" in m else ")"
         ax.plot(m["t"], m["e"], lw=0.8, label=rot)
     ax.set_ylim(-4, 2)                        # os picos de ±10 °C das trocas da quadrada saem do quadro
-    for x, n in ((1000, "W constante"), (1800, "senoide"), (3000, "fim da senoide")):
+    for x, n in ((1000, "W constante"), (1800, "triangular"), (2800, "degrau medido"), (3000, "fim")):
         ax.axvline(x, color="0.5", lw=0.7, ls=":")
         ax.text(x, 2, " " + n, fontsize=7, va="top")
     ax.set_xlabel("t [s]"); ax.set_ylabel("y − r [°C]"); ax.grid(True, alpha=0.3); ax.legend(fontsize=8)
-    ax.set_title("Erro de seguimento: degrau de W em 1000 s e senoide de 1800 a 3000 s", fontsize=9)
+    ax.set_title("Erro de seguimento: degrau de W em 1000 s e perturbação periódica de 1800 a 3000 s", fontsize=9)
     fig.tight_layout()
     saida = Path(pasta) / f"proj2cdig_comparacao.{formato}"
     fig.savefig(saida, dpi=150)

@@ -6,7 +6,7 @@ Lê também os CSV antigos, de 9 colunas (Fase 0, gravados com o proj1cdig_logge
 
 Uso:
     python proj2cdig_plot.py dados/proj2cdig_ensaio_obs2_....csv
-    python proj2cdig_plot.py dados/proj2cdig_ensaio_obs2_....csv --relatorio --modo OBS --senoide --formato pdf
+    python proj2cdig_plot.py dados/proj2cdig_ensaio_obs1_....csv --relatorio --modo OBS --senoide --formato pdf
     python proj2cdig_plot.py arquivo.csv --relatorio --duas-colunas --de 0 --ate 3600 --ta
 
 Opções:
@@ -15,7 +15,7 @@ Opções:
     --formato        png (padrão) ou pdf (vetorial, melhor para o LaTeX)
     --modo X         usa só as linhas do modo X (IDLE, SENS, OPEN, PRBS, CTRL, OBS)
     --de / --ate     recorte em segundos, contados do início do arquivo (ou do modo escolhido)
-    --senoide        sombreia 1800–3000 s (perturbação senoidal do ensaio "f")
+    --senoide        sombreia 1800–3000 s (perturbação periódica — triangular — do ensaio "f")
     --ta             com --relatorio: inclui o painel de Ta
     --umax           linha do limite do aquecedor (padrão 21000)
     --saida          nome do arquivo de saída
@@ -221,11 +221,11 @@ class Painel:
         self.a_u.set_ylim(lo * 1.1, max(self.umax, np.nanmax(u) if len(u) else 0) * 1.4)   # folga para a legenda
         self.a_u.set_xlabel(xlab, fontsize=self.fs)
 
-        if self.ise:                                  # aqui: janela da senoide do ensaio "f"
+        if self.ise:                                  # aqui: janela da perturbação periódica do ensaio "f"
             fator = 3600.0 if xlab == "t [h]" else 60.0
             if self._ise_patch is None:
                 self._ise_patch = self.a_tp.axvspan(1800 / fator, 3000 / fator, color=COR["ise"], zorder=0,
-                                                    label="senoide")
+                                                    label="perturbação periódica")
 
         if self.estilo == "tela":
             sd = statistics.pstdev([v for v in tp[-100:] if not math.isnan(v)]) if len(tp) > 2 else float("nan")

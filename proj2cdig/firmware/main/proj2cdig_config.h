@@ -56,7 +56,7 @@
 #define T_TRIP_C           95.0f
 
 /* ---------------- Grupo (tabela do roteiro, §1) ---------------- */
-/* Grupo 2: P.O. 50 °C, w0 0,065 rad/s (período 96,7 s). Prj1: Mp 10 %, tp 25 s. Prj2: 1ª ordem, Tr 30 s. */
+/* Grupo 2: P.O. 50 °C, w0 0,065 rad/s (período 96,7 s). Prj1: Mp 10 %, tp 25 s. Prj2: Mp 10 %, Tr 25 s, ts < 100 s. */
 #define GROUP_PO_C         50.0f
 #define GROUP_W0_RAD_S     0.065f
 
@@ -68,7 +68,7 @@
  * A senoide (período 97 s) precisa da região rápida, perto do topo: 800..1023 (estimativa ±0,3 a
  * 1 °C em malha aberta). CONFIRMAR com "ws" em malha aberta; ajustar sem regravar com
  * "wp <off> <amp> [cte]" e depois copiar os valores finais para cá. */
-#define COOLER_OFFSET      910    /* senoide/triangular = COOLER_OFFSET ± COOLER_AMP */
+#define COOLER_OFFSET      910    /* triangular/senoide = COOLER_OFFSET ± COOLER_AMP */
 #define COOLER_AMP         110    /* 800..1020 */
 #define COOLER_CONST       900    /* perturbação constante: ΔTp ≈ −5,6 °C, ~2550 contagens de u */
 
@@ -102,59 +102,66 @@
 #define ISE_T1_S               3000
 
 /* ======================================================================= */
-/* Prj2 — modo OBS (comandos n, b, f). Valores impressos pela seção 10 do   */
-/* proj2cdig_m.m (projeto discreto da seção 9): ao mudar o projeto, copie    */
-/* de lá as linhas OBS_* e regrave.                                         */
+/* Prj2 — modo OBS (comandos n, b, f). Valores impressos pela seção 8 do    */
+/* proj2cdig_m.m (projeto das seções 3 e 4): ao mudar o projeto, copie de    */
+/* lá as linhas OBS_* e regrave.                                            */
 /* ======================================================================= */
-/* Modelo (PRBS de 12/11/2026, y = Tp − Ta): Kp = 0,00220058 °C/cont, Tz = 321,05 s,
- * Tp1 = 441,96 s, Tp2 = 32,77 s, Td = 5,486 s. Forma modal, ZOH com Ts = Td (atraso = 1 amostra).
- * Polos do controlador em z: e^(p1·Ts) (cancelado por NB), zero da planta (cancela), e^(3·p1·Ts), 0
- * (p1 = −2,2/(3·Tr), Tr = 30 s). Observadores: 16 × os polos do processo, mapeados por e^(s·Ts)
- * (o script do professor usa 12; 16 saiu do refino do passo 5, ver a tabela da seção 9 e o plano, 4.8).
- * Simulação (seção 9): Tr ≈ 27,4 s e Mp = 0 no degrau de 2 °C; senoide em w0 rejeitada; degrau do
- * cooler: queda −1,6 °C e repique +1,5 °C com b 2, −2,4/+1,0 com b 1, −1,7/+0,5 com b 0. */
-#define OBS_TS_MS          5486          /* Ts = Td */
-#define OBS_TS_S           5.486f
-/* planta discreta: x(k+1) = diag(PHI1, PHI2)·x(k) + [GAM1; GAM2]·(u(k−1) + d(k)),  y = C1·x1 + C2·x2 */
-#define OBS_PHI1           0.98766373f
-#define OBS_PHI2           0.84585055f
-#define OBS_GAM1           0.011997761f
-#define OBS_GAM2           0.011115953f
-#define OBS_C1             0.00066859308f
-#define OBS_C2             0.021499091f
-/* gerador da senoide em w0, discretizado exatamente: s(k+1) = PHIS·s(k), d = s1 */
-#define OBS_PHIS11         0.93709264f
-#define OBS_PHIS12         5.3704736f
-#define OBS_PHIS21         (-0.022690251f)
-#define OBS_PHIS22         0.93709264f
-/* controle: u = u0 + NB·r + KI·xi − K1·x̂1 − K2·x̂2 − KZ·zv − d̂(k+1),   xi(k+1) = xi + Ts·(r − y) */
-#define OBS_K1             1.300549f
-#define OBS_K2             25.894272f
-#define OBS_KZ             0.30717973f
-#define OBS_KI             30.676304f
-#define OBS_NB             1340.9649f
-/* observador preditor só senoide (b 1), estado [x1 x2 s1 s2], d = s1 */
-#define OBS_L1             402.01451f
-#define OBS_L2             42.357245f
-#define OBS_L3             1015.7859f
-#define OBS_L4             (-75.184989f)
-/* observador preditor degrau + senoide (b 2), estado [x1 x2 s0 s1 s2], d = s0 + s1, s0(k+1) = s0(k).
- * O modo constante evita que o degrau do cooler seja tomado por início de senoide (plano, seção 4.8). */
-#define OBS_LD1            (-3183.5892f)
-#define OBS_LD2            162.24317f
-#define OBS_LD3            1862.2822f
-#define OBS_LD4            1502.3893f
-#define OBS_LD5            (-35.415113f)
+/* Roteiro novo (dez/2026): Ts = Td/2, resposta de 2ª ordem (grupo 2: Mp 10 %, Tr 25 s, ts < 100 s),
+ * atenuação da perturbação triangular < 0,3 °C. Estrutura do Prj2CDig.slx do professor: modelo modal
+ * do PRBS de 12/11/2026 (Kp 0,0022006 °C/cont, Tz 321,05 s, Tp1 441,96 s, Tp2 32,77 s, Td 5,486 s)
+ * discretizado por Euler, atraso de 2 amostras na saída (estados x3 e x4).
+ * Polos do controlador em z: e^(−Ts/Tp2) (cancelado por NB), 1 − Ts/Tz (sobre o zero), par complexo
+ * (ζ 0,592, ωn 0,0731 rad/s → Mp 10 %, Tr 25 s no Y/R discreto) e 0. Observador: 14 × os polos-base.
+ * Simulação (seção 5): tr 25,9 s, Mp 10,6 %, ts 88 s, ISE 3951, triangular ±0,11 °C com b 1. */
+#define OBS_TS_MS          2743          /* Ts = Td/2 (= CTRL_TS_MS do Prj1) */
+#define OBS_TS_S           2.743f
+/* modelo discreto: x1' = A1 x1 + KP (u + d), x2' = A2 x2 + KP (u + d), x3' = C1 x1 + C2 x2, x4' = x3, y = x4 */
+#define OBS_A1             0.99379351f
+#define OBS_A2             0.91629371f
+#define OBS_C1             0.0018339508f
+#define OBS_C2             0.058972005f
+#define OBS_KP             0.0022005794f
+/* gerador da senoide (forma do professor): s1' = 2cos(w0 Ts) s1 − s2, s2' = s1 */
+#define OBS_2COS           1.968295f
+/* controle: u = u0 + NB r + KI xi − (K1 x̂1 + K2 x̂2 + K3 x̂3 + K4 x̂4) − d̂,  xi(k+1) = xi + r − y */
+#define OBS_K1             (-9.3067682f)
+#define OBS_K2             (-333.42152f)
+#define OBS_K3             5442.801f
+#define OBS_K4             21.38577f
+#define OBS_KI             21.38577f
+#define OBS_NB             266.32786f
+/* observador só senoide (b 1): estado [x1 x2 x3 x4 s1 s2], d = s1 */
+#define OBS_L1             1258.2597f
+#define OBS_L2             18.971288f
+#define OBS_L3             2.6276324f
+#define OBS_L4             1.8165936f
+#define OBS_L5             6532.526f
+#define OBS_L6             6295.8939f
+/* observador degrau + senoide (b 2, extra): estado [x1 x2 x3 x4 s0 s1 s2], d = s0 + s1, s0' = s0 */
+#define OBS_LD1            (-15824.895f)
+#define OBS_LD2            561.51599f
+#define OBS_LD3            2.9718199f
+#define OBS_LD4            1.9387935f
+#define OBS_LD5            22603.014f
+#define OBS_LD6            5620.4794f
+#define OBS_LD7            4614.4897f
 
-#define OBS_MODO_PADRAO    2             /* b ao ligar a placa: 0 desligado, 1 só senoide, 2 degrau + senoide */
+#define OBS_MODO_PADRAO    1             /* b ao ligar a placa: 0 desligado, 1 só senoide, 2 degrau + senoide */
 
 /* ---------------- Ensaio da Fig. 4 do roteiro Prj2 — comando "f" ----------------
  * Referência em onda quadrada P.O. − AMPL / P.O. + AMPL (começa embaixo), meio período 400 s.
- * Cooler: desligado até T_CONST1, constante (COOLER_CONST) até T_SIN, senoide (COOLER_OFFSET ±
- * COOLER_AMP, w0) até T_CONST2, constante até T_FIM. */
+ * Cooler: desligado até T_CONST1, constante (COOLER_CONST) até T_PER, perturbação periódica
+ * (ENSAIO2_W_PERIODICA, COOLER_OFFSET ± COOLER_AMP, w0) até T_CONST2, constante até T_FIM.
+ * Métricas (passo 8 do roteiro): tr, Mp, ts no degrau de E2_T_DEGRAU_S (45 → 55 °C), medidos até
+ * E2_T_MED_FIM_S; ISE de E2_ISE_T0_S a E2_ISE_T1_S. */
 #define ENSAIO2_AMPL_C         5.0f
 #define ENSAIO2_MEIO_PERIODO_S 400
 #define ENSAIO2_T_CONST1_S     1000
-#define ENSAIO2_T_SIN_S        1800
+#define ENSAIO2_T_PER_S        1800
 #define ENSAIO2_T_CONST2_S     3000
 #define ENSAIO2_T_FIM_S        3600
+#define ENSAIO2_W_PERIODICA    W_TRI     /* triangular (roteiro novo); W_SIN para senoide */
+#define E2_T_DEGRAU_S          2800
+#define E2_T_MED_FIM_S         3000
+#define E2_ISE_T0_S            2100
+#define E2_ISE_T1_S            3000

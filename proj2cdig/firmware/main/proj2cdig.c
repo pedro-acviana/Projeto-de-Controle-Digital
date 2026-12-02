@@ -4,9 +4,10 @@
  *
  * Cópia do firmware do Prj1 (proj1cdig/firmware), com todos os modos e comandos dele, mais:
  *   Fase 0: faixa do cooler ajustável em tempo real (comando "wp");
- *   Fase 3: modo OBS = realimentação de estados + canal PI anti-windup + observador preditor de
- *           perturbação (comandos n, b, f). Dois observadores rodam juntos: só senoide (b 1) e
- *           degrau + senoide (b 2, padrão; seção 4.8 do plano). Projeto: proj2cdig_m.m, seções 9 e 10.
+ *   Fase 3: modo OBS = realimentação de estados + canal I anti-windup + observador preditor de
+ *           perturbação (comandos n, b, f), na estrutura do Prj2CDig.slx do professor (Ts = Td/2,
+ *           atraso na saída). Dois observadores rodam juntos: só senoide (b 1, padrão, o do roteiro)
+ *           e degrau + senoide (b 2, extra). Projeto: proj2cdig_m.m, seções 3, 4 e 8.
  *
  * Um único firmware para todas as fases. O modo é escolhido por comando no serial
  * (115200 8N1, uma linha por comando). Digite "h" para ver a lista.
@@ -231,79 +232,107 @@ static int pi_step(pi_t *pi, float e, float K, float z0, bool aw, bool *sat)
 }
 
 /* ======================================================================= */
-/* Modo OBS: realimentação de estados + canal PI + observador preditor      */
-/*                                                                          */
+/* Modo OBS: realimentação de estados + canal I + observador de perturbação */
+/* Mesma estrutura do Prj2CDig.slx do professor (roteiro novo):             */
+/*   Ts = Td/2; modelo modal discretizado por Euler; atraso de 2 amostras na */
+/*   SAÍDA (x3 = y sem atraso, x4 = y atrasado, y = x4):                     */
+/*     x1(k+1) = A1 x1 + KP (u + d)     x3(k+1) = C1 x1 + C2 x2              */
+/*     x2(k+1) = A2 x2 + KP (u + d)     x4(k+1) = x3                         */
 /* Variáveis de desvio em torno do ponto de entrada no modo (u0, y0 = Tp):   */
-/*   y = Tp − y0,  r = ref − y0,  u = u0 + v − d̂.  Ta não entra na lei: a    */
-/*   variação lenta de Ta é perturbação constante por partes.               */
-/* Planta discreta (ZOH, Ts = Td → o u calculado em k age em k+1):           */
-/*   x(k+1) = Φ x(k) + Γ (u(k−1) + d(k))                                    */
-/* Estado do controlador: [x1 x2 | zv = parte nominal de u(k−1) | xi]       */
-/*   v = NB r + KI xi − K1 x̂1 − K2 x̂2 − KZ zv                               */
-/* Dois observadores preditores, sempre rodando (troca de b sem reiniciar), */
-/* entrada conhecida = u aplicado (saturado) em k−1:                        */
-/*   S (b 0 e b 1): [x1 x2 s1 s2],     d = s1,       s(k+1) = Φs s(k)        */
-/*   D (b 2):       [x1 x2 s0 s1 s2],  d = s0 + s1,  s0(k+1) = s0(k)         */
-/*   x̂(k+1) = Φ x̂ + Γ (u_ap(k−1) − u0 + d̂(k)) + L12 (y − C x̂)               */
-/*   gerador(k+1) = Φgerador · gerador + L (y − C x̂)                        */
-/*   d̂(k+1) = predição (é o d que vai somar com o u calculado agora)        */
-/* zv guarda u_ap(k−1) + d̂ (a parte de u que não é compensação): assim a     */
-/* compensação não volta pelo ganho KZ e a rejeição é exata no modelo.      */
+/*   y = Tp − y0, r = ref − y0;  Ta não entra na lei (perturbação lenta).    */
+/* Controle: u = u0 + NB r + KI xi − K·x̂ − d̂(k),  xi(k+1) = xi(k) + r − y    */
+/*   (integração condicional: congela se satura empurrando o erro).         */
+/* Dois observadores preditores rodando juntos (trocar b não reinicia):     */
+/*   S (b 0 e b 1): [x1..x4 | s1 s2], d = s1,       s1' = 2cos s1 − s2, s2' = s1 */
+/*   D (b 2):       [x1..x4 | s0 s1 s2], d = s0 + s1, s0' = s0                 */
+/* Entrada conhecida = u APLICADO (saturado) em k; como o atraso está na     */
+/* saída, u(k) e d(k) entram juntos e a compensação usa d̂(k).                */
 /* ======================================================================= */
-typedef struct { float x1, x2, s1, s2; } obs_sen_t;            /* observador S */
-typedef struct { float x1, x2, s0, s1, s2; } obs_deg_t;        /* observador D */
-typedef struct { obs_sen_t S; obs_deg_t D; float xi, zu, zv, u0, y0, dhat; bool init; } obs_t;
+typedef struct { float x1, x2, x3, x4, s1, s2; } obs_sen_t;        /* observador S */
+typedef struct { float x1, x2, x3, x4, s0, s1, s2; } obs_deg_t;    /* observador D */
+typedef struct { obs_sen_t S; obs_deg_t D; float xi, u0, y0, dhat; bool init; } obs_t;
 
-static float pred_sen(const obs_sen_t *o) { return OBS_PHIS11 * o->s1 + OBS_PHIS12 * o->s2; }
-static float pred_deg(const obs_deg_t *o) { return o->s0 + OBS_PHIS11 * o->s1 + OBS_PHIS12 * o->s2; }
-
-static void upd_sen(obs_sen_t *o, float y, float zu)
+static void upd_sen(obs_sen_t *o, float y, float ud)
 {
-    float innov = y - (OBS_C1 * o->x1 + OBS_C2 * o->x2);
-    float ue = zu + o->s1;                                  /* u_ap(k−1) + d̂(k) na entrada da planta */
-    float x1 = OBS_PHI1 * o->x1 + OBS_GAM1 * ue + OBS_L1 * innov;
-    float x2 = OBS_PHI2 * o->x2 + OBS_GAM2 * ue + OBS_L2 * innov;
-    float s1 = OBS_PHIS11 * o->s1 + OBS_PHIS12 * o->s2 + OBS_L3 * innov;
-    float s2 = OBS_PHIS21 * o->s1 + OBS_PHIS22 * o->s2 + OBS_L4 * innov;
-    o->x1 = x1; o->x2 = x2; o->s1 = s1; o->s2 = s2;
+    float in = y - o->x4;                                   /* inovação */
+    float ue = ud + o->s1;                                  /* u aplicado + d̂ na entrada do modelo */
+    obs_sen_t n;
+    n.x1 = OBS_A1 * o->x1 + OBS_KP * ue + OBS_L1 * in;
+    n.x2 = OBS_A2 * o->x2 + OBS_KP * ue + OBS_L2 * in;
+    n.x3 = OBS_C1 * o->x1 + OBS_C2 * o->x2 + OBS_L3 * in;
+    n.x4 = o->x3 + OBS_L4 * in;
+    n.s1 = OBS_2COS * o->s1 - o->s2 + OBS_L5 * in;
+    n.s2 = o->s1 + OBS_L6 * in;
+    *o = n;
 }
 
-static void upd_deg(obs_deg_t *o, float y, float zu)
+static void upd_deg(obs_deg_t *o, float y, float ud)
 {
-    float innov = y - (OBS_C1 * o->x1 + OBS_C2 * o->x2);
-    float ue = zu + o->s0 + o->s1;
-    float x1 = OBS_PHI1 * o->x1 + OBS_GAM1 * ue + OBS_LD1 * innov;
-    float x2 = OBS_PHI2 * o->x2 + OBS_GAM2 * ue + OBS_LD2 * innov;
-    float s0 = o->s0 + OBS_LD3 * innov;
-    float s1 = OBS_PHIS11 * o->s1 + OBS_PHIS12 * o->s2 + OBS_LD4 * innov;
-    float s2 = OBS_PHIS21 * o->s1 + OBS_PHIS22 * o->s2 + OBS_LD5 * innov;
-    o->x1 = x1; o->x2 = x2; o->s0 = s0; o->s1 = s1; o->s2 = s2;
+    float in = y - o->x4;
+    float ue = ud + o->s0 + o->s1;
+    obs_deg_t n;
+    n.x1 = OBS_A1 * o->x1 + OBS_KP * ue + OBS_LD1 * in;
+    n.x2 = OBS_A2 * o->x2 + OBS_KP * ue + OBS_LD2 * in;
+    n.x3 = OBS_C1 * o->x1 + OBS_C2 * o->x2 + OBS_LD3 * in;
+    n.x4 = o->x3 + OBS_LD4 * in;
+    n.s0 = o->s0 + OBS_LD5 * in;
+    n.s1 = OBS_2COS * o->s1 - o->s2 + OBS_LD6 * in;
+    n.s2 = o->s1 + OBS_LD7 * in;
+    *o = n;
 }
 
 static int obs_step(obs_t *o, float tp, float ref, bool aw, int modo, bool *sat)
 {
     if (o->init) { o->y0 = tp; o->init = false; }     /* primeira leitura do modo: y = 0 */
     float y = tp - o->y0, r = ref - o->y0, e = r - y;
-    bool D = (modo == 2);
-    float x1 = D ? o->D.x1 : o->S.x1, x2 = D ? o->D.x2 : o->S.x2;
-    float dpred = D ? pred_deg(&o->D) : pred_sen(&o->S);
+    float kx, dpred;
+    if (modo == 2) {
+        kx = OBS_K1 * o->D.x1 + OBS_K2 * o->D.x2 + OBS_K3 * o->D.x3 + OBS_K4 * o->D.x4;
+        dpred = o->D.s0 + o->D.s1;
+    } else {
+        kx = OBS_K1 * o->S.x1 + OBS_K2 * o->S.x2 + OBS_K3 * o->S.x3 + OBS_K4 * o->S.x4;
+        dpred = o->S.s1;
+    }
     float dc = modo ? dpred : 0.0f;
-    float v = OBS_NB * r + OBS_KI * o->xi - OBS_K1 * x1 - OBS_K2 * x2 - OBS_KZ * o->zv;
-    float u = o->u0 + v - dc;
+    float u = o->u0 + OBS_NB * r + OBS_KI * o->xi - kx - dc;
     bool hi = u > U_MAX, lo = u < U_MIN;
     *sat = hi || lo;
     bool freeze = aw && ((hi && e > 0) || (lo && e < 0));   /* integração condicional, como no Prj1 */
-    if (!freeze) o->xi += OBS_TS_S * e;
+    if (!freeze) o->xi += e;
     if (hi) u = U_MAX;
     if (lo) u = U_MIN;
     int ui = (int)lroundf(u);
-
-    upd_sen(&o->S, y, o->zu);
-    upd_deg(&o->D, y, o->zu);
-    o->zu = (float)ui - o->u0;
-    o->zv = o->zu + dc;
+    float ud = (float)ui - o->u0;                           /* u aplicado (desvio) */
+    upd_sen(&o->S, y, ud);
+    upd_deg(&o->D, y, ud);
     o->dhat = dpred;
     return ui;
+}
+
+/* Métricas do roteiro (passo 8) no degrau de referência do ensaio f: tr (10–90 %), Mp e ts (2 %),
+ * medidos de E2_T_DEGRAU_S até E2_T_MED_FIM_S sobre Tp filtrado (média de 3 amostras: tira o ruído
+ * do sensor, não o sobrepasso). */
+#define E2_NMAX 160
+static void metricas_degrau2(const float *t, const float *y, int n, float r0, float r1,
+                             float *tr, float *mp, float *ts)
+{
+    float yn[E2_NMAX];
+    for (int i = 0; i < n; i++) {
+        int a = i > 0 ? i - 1 : i, b = i < n - 1 ? i + 1 : i;   /* nas pontas, média de 2 */
+        float m = 0;
+        for (int j = a; j <= b; j++) m += y[j];
+        yn[i] = (m / (float)(b - a + 1) - r0) / (r1 - r0);
+    }
+    float t10 = NAN, t90 = NAN, mx = -1e9f; int fora = -1;
+    for (int i = 0; i < n; i++) {
+        if (isnan(t10) && yn[i] >= 0.1f) t10 = i ? t[i-1] + (0.1f - yn[i-1]) / (yn[i] - yn[i-1]) * (t[i] - t[i-1]) : t[i];
+        if (isnan(t90) && yn[i] >= 0.9f) t90 = i ? t[i-1] + (0.9f - yn[i-1]) / (yn[i] - yn[i-1]) * (t[i] - t[i-1]) : t[i];
+        if (yn[i] > mx) mx = yn[i];
+        if (fabsf(yn[i] - 1.0f) > 0.02f) fora = i;
+    }
+    *tr = t90 - t10;
+    *mp = mx > 1.0f ? (mx - 1.0f) * 100.0f : 0.0f;
+    *ts = (fora < 0) ? 0.0f : (fora + 1 < n) ? t[fora + 1] - t[0] : NAN;
 }
 
 /* ======================================================================= */
@@ -339,6 +368,7 @@ static void control_task(void *arg)
     obs_t ob = { 0 };
     int u = 0, k = 0, prbs_u = 0, prbs_bit = 0;
     int64_t t_ens0 = 0; int fase = -1; float ise = 0; bool ise_ok = false;   /* ensaio do roteiro */
+    static float e2_t[E2_NMAX], e2_y[E2_NMAX]; int e2_n = 0; bool e2_ok = false;  /* ensaio f */
     TickType_t last = xTaskGetTickCount();
 
     for (;;) {
@@ -362,7 +392,7 @@ static void control_task(void *arg)
             if (m == M_OBS) {                    /* partida sem solavanco: desvio em torno do u atual */
                 memset(&ob, 0, sizeof ob);
                 ob.u0 = (float)u; ob.init = true;
-                if (ensaio) { t_ens0 = esp_timer_get_time(); fase = -1; }
+                if (ensaio) { t_ens0 = esp_timer_get_time(); fase = -1; ise = 0; e2_n = 0; e2_ok = false; }
             }
         }
 
@@ -429,28 +459,29 @@ static void control_task(void *arg)
             break; }
         case M_OBS: {
             bool sat;
+            double te = -1;
             if (ensaio) {                        /* ensaio da Fig. 4 do roteiro Prj2 (comando f) */
-                double te = (esp_timer_get_time() - t_ens0) / 1e6;
+                te = (esp_timer_get_time() - t_ens0) / 1e6;
                 if (te >= ENSAIO2_T_FIM_S) {
                     ref = e_lo;
                     LOCK(); g.ensaio = false; g.ref = e_lo; g.wmode = W_OFF; UNLOCK();
                     printf("#ENSAIO2 concluido (observador %s)\n", OBS_NOME[obs_modo]);
-                    ensaio = false;
+                    ensaio = false; te = -1;
                 } else {
                     ref = (((int)(te / e_meio)) % 2 == 0) ? e_lo : e_hi;
-                    int f = te < ENSAIO2_T_CONST1_S ? 0 : te < ENSAIO2_T_SIN_S ? 1 : te < ENSAIO2_T_CONST2_S ? 2 : 3;
+                    int f = te < ENSAIO2_T_CONST1_S ? 0 : te < ENSAIO2_T_PER_S ? 1 : te < ENSAIO2_T_CONST2_S ? 2 : 3;
                     LOCK();
                     g.ref = ref;
                     if (f != fase) {
                         g.w_t0_us = esp_timer_get_time();
                         if (f == 0) g.wmode = W_OFF;
-                        else if (f == 2) g.wmode = W_SIN;
+                        else if (f == 2) g.wmode = ENSAIO2_W_PERIODICA;
                         else { g.wmode = W_CONST; g.w_const = g.w_pert; }
                     }
                     UNLOCK();
                     if (f != fase) {
                         static const char *NOME[] = { "cooler desligado", "perturbacao constante",
-                                                      "perturbacao senoidal", "perturbacao constante" };
+                                                      "perturbacao periodica (w0)", "perturbacao constante" };
                         printf("#ENSAIO2 t=%.0f s: %s\n", te, NOME[f]);
                         fase = f;
                     }
@@ -458,6 +489,21 @@ static void control_task(void *arg)
             }
             if (isnan(tp)) break;                /* sem leitura: mantém u (o observador não avança) */
             u = obs_step(&ob, tp, ref, aw, obs_modo, &sat);
+            if (te >= 0) {                       /* métricas do roteiro: ISE e degrau de 2800 s */
+                float e = ref - tp;
+                if (te >= E2_ISE_T0_S && te < E2_ISE_T1_S) ise += e * e * OBS_TS_S;
+                if (te >= E2_T_DEGRAU_S && te < E2_T_MED_FIM_S && e2_n < E2_NMAX) {
+                    e2_t[e2_n] = (float)te; e2_y[e2_n] = tp; e2_n++;
+                }
+                if (te >= E2_T_MED_FIM_S && !e2_ok) {
+                    e2_ok = true;
+                    float tr = NAN, mp = NAN, ts = NAN;
+                    if (e2_n > 3) metricas_degrau2(e2_t, e2_y, e2_n, e_lo, e_hi, &tr, &mp, &ts);
+                    printf("#METRICAS degrau de %d s (%.0f->%.0f C, Tp media de 3): tr=%.1f s Mp=%.1f %% ts=%.1f s"
+                           " | ISE(%d-%d s)=%.1f | observador %s\n",
+                           E2_T_DEGRAU_S, e_lo, e_hi, tr, mp, ts, E2_ISE_T0_S, E2_ISE_T1_S, ise, OBS_NOME[obs_modo]);
+                }
+            }
             break; }
         }
 
@@ -507,11 +553,12 @@ static void help(void)
            "# b <0|1|2>              compensacao de d: 0 desligada, 1 so senoide, 2 degrau + senoide\n"
            "# f [r_baixa r_alta meio_periodo_s]\n"
            "#                        ensaio da Fig. 4 do Prj2 em OBS: quadrada (padrao %.0f/%.0f, 400 s),\n"
-           "#                        cooler constante em %d s, senoide de %d a %d s, fim em %d s\n"
+           "#                        cooler constante em %d s, triangular de %d a %d s, fim em %d s;\n"
+           "#                        imprime tr, Mp, ts (degrau de 2800 s) e ISE (2100-3000 s)\n"
            "# h                      esta ajuda\n",
            U_MAX, CTRL_TS_MS, GROUP_PO_C, PWM_FULL,
            OBS_TS_MS, GROUP_PO_C, GROUP_PO_C - ENSAIO2_AMPL_C, GROUP_PO_C + ENSAIO2_AMPL_C,
-           ENSAIO2_T_CONST1_S, ENSAIO2_T_SIN_S, ENSAIO2_T_CONST2_S, ENSAIO2_T_FIM_S);
+           ENSAIO2_T_CONST1_S, ENSAIO2_T_PER_S, ENSAIO2_T_CONST2_S, ENSAIO2_T_FIM_S);
 }
 
 static void print_state(void)
@@ -567,8 +614,9 @@ static void handle(char *line)
         if (a[2] < 10) { printf("#ERRO meio periodo menor que 10 s\n"); break; }
         g.e_lo = a[0]; g.e_hi = a[1]; g.e_meio = (int)a[2]; g.ref = a[0];
         g.ensaio = true; g.wmode = W_OFF; g.mode = M_OBS; g.restart = true;
-        printf("#ENSAIO2 iniciado: ref %.1f/%.1f C, meio periodo %d s, %d s no total, observador %s\n",
-               a[0], a[1], (int)a[2], ENSAIO2_T_FIM_S, OBS_NOME[g.obs_modo]);
+        printf("#ENSAIO2 iniciado: ref %.1f/%.1f C, meio periodo %d s, %d s no total, observador %s;"
+               " metricas no degrau de %d s e ISE de %d a %d s\n",
+               a[0], a[1], (int)a[2], ENSAIO2_T_FIM_S, OBS_NOME[g.obs_modo], E2_T_DEGRAU_S, E2_ISE_T0_S, E2_ISE_T1_S);
         break; }
     case 'k': { float K, z; if (sscanf(args, "%f %f", &K, &z) == 2) { g.K = K; g.z0 = z; } break; }
     case 'w':

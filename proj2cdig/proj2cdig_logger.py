@@ -5,15 +5,15 @@ Cópia do proj1cdig_logger.py com as colunas novas do Prj2 (dhat, obs) e o modo 
 Use este logger com o firmware proj2cdig da Fase 3 (o do Prj1 descarta as linhas de 12 campos).
 
 Uso (dentro da pasta proj2cdig/):
-    python proj2cdig_logger.py COM5 --tag senoide_ma --cmd "o 9800"
+    python proj2cdig_logger.py COM5 --tag triangular_ma --cmd "o 9800"
     python proj2cdig_logger.py COM5 --tag obs_entrada --cmd "n 50"
-    python proj2cdig_logger.py COM5 --tag ensaio_obs2 --cmd "b 2" --cmd "f"
+    python proj2cdig_logger.py COM5 --tag ensaio_obs1 --cmd "b 1" --cmd "f"
 
 Enquanto roda, o que você digitar no terminal (e Enter) vai direto para a ESP32:
     n 50      modo OBS (estados + PI + observador)   b 0/1/2     compensação: off / senoide / degrau+senoide
     f         ensaio da Fig. 4 do Prj2 (1 h)         a 0 / a 1   anti-windup off/on
     r 52      degrau de referência                   wc 900      cooler constante
-    ws        perturbação senoidal                   wp 910 110  faixa da senoide
+    wt        perturbação triangular (ws: senoidal)  wp 910 110  faixa da perturbação
     w0        cooler off                             x           para tudo
 
 Dependências: pip install pyserial matplotlib
