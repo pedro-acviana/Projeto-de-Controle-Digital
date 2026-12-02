@@ -40,7 +40,7 @@ Fonte: `Referencias/Prj2CDig/Prj2CDig.pdf` (roteiro), `Prj2CDig_m.m` e `Prj2CDig
 | Unidade do atuador | **contagens** de 16 bits (0–65535), limitadas a **U_MAX = 21000** |
 | Ponto de operação | u0 = 10200 contagens → Tp ≈ 50 °C |
 | Modelo (PRBS de 12/11/2026, `proj1cdig/outputs/E/modelo_identificado.mat`) | y = Tp − Ta; **Kp = 0,0022006 °C/cont., Tz = 321,05 s, Tp1 = 441,96 s, Tp2 = 32,77 s, Td = 5,486 s**; fit 92,8 % (MATLAB) e 91,3 % em todos os dados |
-| Firmware | `proj1cdig/firmware/` (ESP-IDF). Modos IDLE/SENS/OPEN/PRBS/CTRL, ensaio `e`, cooler `w0/wc/ws/wt` |
+| Firmware | `proj1cdig/firmware/` (ESP-IDF). Modos IDLE/SENS/OPEN/PRBS/CTRL, ensaio `e`, cooler `w0/wc/ws/wt`. `proj2cdig/firmware/` = cópia com `wp` (faixa do cooler em tempo real) |
 | Logger | `proj1cdig/proj1cdig_logger.py` (+ `proj1cdig_plot.py`), CSV `t_s,k,modo,u,w,tp,ta,ref,aw,pc_time` |
 | Sequência de ensaios | `instrução.md` na raiz |
 
@@ -148,15 +148,34 @@ diverge.
 
 ## 5. Fases
 
-### Fase 0 — Ajustar a perturbação na bancada (~1 h, pode ser em paralelo com a Fase 1)
-Depois da remontagem de novembro, w = 680 quase não afeta Tp (Δu em regime de só ~1300 contagens;
-em outubro eram ~4750). Nos testes de 10–11/11: w = 700–900 tirou ~0,5 °C/min e w = 1023 derrubou 13 °C
-em 2 min.
+### Fase 0 — Ajustar a perturbação na bancada
+**Parte A, curva do cooler: feita em 29/11/2026** (`proj1cdig_coleta_2026-11-29_13-13-23.csv`; malha aberta,
+u = 10200, Ta ≈ 30 °C, cada nível até ESTÁVEL, `w0` entre eles):
 
-1. Malha aberta, `o 10200` até ESTÁVEL em 50 °C.
-2. `wc 700`, `wc 800`, `wc 900`, `wc 1000` e `wc 1023`, **5 min cada** e `w0` + ESTÁVEL entre eles. Anotar a queda de Tp.
-3. Escolher `COOLER_OFFSET ± COOLER_AMP` para que `ws` cause **±1–2 °C** em malha aberta, sem cruzar a zona morta.
-4. **Critério**: com essa faixa, a oscilação aparece claramente no ensaio com o observador desligado.
+| `wc` | ΔTp em regime | t63 | Observação |
+|---|---|---|---|
+| 700 | −1,1 a −1,8 °C | ~180 s | fraco |
+| 800 | −4,5 °C | ~220 s | ~65 s até o motor ganhar rotação |
+| 900 | −5,6 °C | ~190 s | ~50 s até o efeito começar |
+| 1000 | −12,4 °C | ~60 s | salto entre 900 e 1000 |
+| 1023 | −12,6 °C | ~60 s | quase igual a 1000 |
+
+- Cada nível leva **13–26 min** para estabilizar (não 5 min). Ruído amostra a amostra ≈ 0,05 °C.
+- Com Ta ≈ 30 °C, u = 10200 dá ~51 °C: o u0 para 50 °C cai para ~9750 (1 °C ≈ 450 contagens).
+- Lição do dia (relato do grupo: 10200 "não chegava", 11200 passou, 10500 deu 51, 10200 ficou em 51): o u foi
+  trocado antes de estabilizar (Tp ainda subia 0,2 °C/min). **Só mexer no u depois do ESTÁVEL (25–30 min)** e
+  corrigir numa tacada só (~450 contagens por °C). O u0 depende de Ta: anotar Ta e u0 em cada ensaio.
+- Conclusão: de 700 a 900 o cooler é fraco e lento para a senoide de 97 s (estimativa ±0,15 °C, abaixo da
+  flutuação do ar). A senoide precisa da região rápida, **800..1020** (estimativa ±0,3 a 1 °C).
+- Perturbação constante escolhida: **w = 900** (−5,6 °C; ~2550 contagens de u; em 60 °C u ≈ 17500 < 21000).
+
+**Parte B, teste da senoide: pendente.** Usa o firmware `proj2cdig/firmware` (comando `wp`, sem regravar a cada
+tentativa):
+1. `o 9800` (ou o u0 do dia) até ESTÁVEL em ~50 °C.
+2. `ws` com a faixa padrão 800..1020 (`wp 910 110`), **15 min** (~9 períodos).
+3. **Critério**: oscilação de Tp claramente acima de ±0,3 °C, com forma senoidal (sem achatar num dos lados).
+4. Se fraca: `wp 900 123` (777..1023). Se deformada pelo salto 900–1000, recentrar a faixa.
+5. Copiar a faixa final para `COOLER_OFFSET`/`COOLER_AMP` e a amplitude medida *a* para `AMP_W = a/0,31` no `proj2cdig_m.m`.
 
 ### Fase 1 — Projeto contínuo no MATLAB (passo 1 do roteiro)
 - Criar `proj2cdig/proj2cdig_m.m` a partir de `Referencias/Prj2CDig/Prj2CDig_m.m` (copiar, nunca editar o original).
@@ -174,7 +193,7 @@ em 2 min.
 - **Entrega**: matrizes discretas finais impressas no formato `#define` (como a seção 8 do `proj1cdig_m.m`).
 
 ### Fase 3 — Firmware (passo 6)
-- Criar `proj2cdig/firmware/` como **cópia** de `proj1cdig/firmware/` (o Prj1 não pode mudar).
+- `proj2cdig/firmware/` já existe (Fase 0): cópia do Prj1 + `wp <off> <amp> [cte]` + `COOLER_CONST`. Na Fase 3 acrescentar o modo com observador.
 - Novo modo (sugestão `OBS`) com período `OBS_TS_MS = round(Td·1000)`, mantendo todos os modos do Prj1.
 - Lei por amostra, em variáveis de desvio (y = Tp − Ta − y0, u em torno de u0):
 
@@ -264,7 +283,7 @@ A branch `Prj2CDig` do repositório do Cristiano tem o script e os resultados de
 
 ## 9. Questões em aberto
 
-- [ ] Faixa do cooler (`COOLER_OFFSET`/`COOLER_AMP`) para a senoide ficar visível (Fase 0).
+- [ ] Faixa do cooler para a senoide (Fase 0, parte B): candidata 800..1020, confirmar com `ws`.
 - [ ] Onde a perturbação entra no modelo discreto: antes ou depois do atraso de uma amostra (verificar na simulação).
 - [ ] Polos finais do observador (compromisso entre ruído e velocidade de convergência).
 - [ ] Perfil exato do ensaio de 1 h (degraus de referência além das perturbações?): confirmar com a Fig. 4 do roteiro.
@@ -273,7 +292,7 @@ A branch `Prj2CDig` do repositório do Cristiano tem o script e os resultados de
 
 | Fase | Situação |
 |---|---|
-| 0 — Perturbação na bancada | pendente |
+| 0 — Perturbação na bancada | parte A feita (29/11); parte B (teste com `ws`) pendente |
 | 1 — Projeto contínuo | pendente (pré-cálculo da seção 4.4 feito) |
 | 2 — Projeto discreto | pendente |
 | 3 — Firmware | pendente |

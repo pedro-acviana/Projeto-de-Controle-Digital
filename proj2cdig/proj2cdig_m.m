@@ -32,10 +32,13 @@ U0_MEDIDO = 10200;  % u que deixa Tp estável em 50 °C na bancada
 
 % Perturbação no Simulink: W entra no processo somada a Ta, em °C equivalentes na entrada
 % (W constante = w °C desloca Tp em w °C em regime; equivale a w/Kp contagens de u).
-% Ajustar após a Fase 0: se o cooler senoidal (ws) causa ±a °C em Tp em malha aberta,
+% Fase 0 (29/11/2026, malha aberta a ~50 °C): wc 900 derruba Tp 5,6 °C em regime → AMP_DC = 5,6.
+% AMP_W: se o cooler senoidal (ws, faixa 800..1020) causa ±a °C em Tp em malha aberta,
 % use AMP_W = a / |Gn(j·w0)|, com Gn = G/Kp (a seção 6 imprime |Gn(j·w0)| ≈ 0,31).
-AMP_W  = 5;         % amplitude da senoide em W [°C] (1800 a 3000 s)  <<< ajustar na Fase 0
-AMP_DC = 5;         % degrau constante de W a partir de 1000 s [°C]    <<< ajustar na Fase 0
+% O .slx não modela a dinâmica do cooler: calibre AMP_W pela amplitude MEDIDA, não pela curva estática.
+AMP_W  = 2;         % amplitude da senoide em W [°C] (1800 a 3000 s): estimativa (±0,6 °C em malha
+                    % aberta) até medir a com "ws"  <<< substituir pela medida
+AMP_DC = 5.6;       % degrau constante de W a partir de 1000 s [°C] (wc 900, Fase 0)
 
 OBS_FATOR = 12;     % polos do observador = OBS_FATOR × polos do processo (ponto de partida)
 OBS_ON    = [1 0];  % simulações da seção 8: observador ligado e desligado
