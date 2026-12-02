@@ -175,6 +175,6 @@ Figuras: `<csv>_analise.png` (estilo Fig. 4) e `dados\proj2cdig_comparacao.png` 
 | Logger não mostra nada, só mensagens `#` | logger do Prj1 com o firmware novo | usar `proj2cdig_logger.py` |
 | Salto grande de u ao dar `n 50` | entrou no OBS com Tp longe de 50 | normal (degrau de referência); para partir liso, entrar com Tp estável perto de 50 |
 | u preso em 21000 a 55 °C com o cooler | u de regime acima de U_MAX (Ta alta ou cooler forte) | ensaio com quadrada menor: `f 46 54` (o degrau medido vira 8 °C; anotar) |
-| ts acima de 100 s com `b 1` | resíduo da triangular + ruído perto da faixa de 2 % (±0,2 °C) | ver a seção 4.9 do plano: `OBS_FATOR = 18`, rodar o `.m`, copiar `OBS_*`, regravar |
+| ts acima de 100 s com `b 1` | resíduo da triangular + ruído perto da faixa de 2 % (±0,2 °C) | o ts é sensível ao ruído (seção 4.9 do plano): olhar a curva; se Tp só encosta na faixa por ruído, citar no relatório. Se for oscilação de verdade, me chamar com o CSV |
 | Sobrepasso bem acima de 10 % | erro de ganho do modelo | Etapa 2; me chamar com o CSV |
 | `#TRIP` | Tp > 95 °C | conferir sensor/fios antes de continuar |

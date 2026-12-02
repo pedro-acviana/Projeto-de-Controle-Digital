@@ -156,39 +156,74 @@ maior (±0,15 °C).
 
 ### 4.9 Por que 14× no observador (o professor usa 6×)
 O roteiro manda refinar os polos do observador na simulação (passo 5) e justificar o compromisso (passo 9). A
-seção 6 do `.m` imprime a tabela (observador só senoide, ensaio `f` simulado com ruído de 0,05 °C, AMP_W = 2):
+seção 6 do `.m` imprime a tabela (observador só senoide, ensaio `f` simulado com ruído de 0,05 °C, AMP_W = 2;
+números do MATLAB, 02/12/2026):
 
 | Fator | tr | Mp | ts | ISE | Triangular | σ(u) por ruído | Mp, Kp + 20 % | Mp, Kp − 20 % |
 |---|---|---|---|---|---|---|---|---|
-| 6 (professor) | 26,2 s | 9,8 % | 148 s | 3943 | ±0,17 °C | 64 cont. | 21 % | 4,2 % |
-| 10 | 26,1 s | 10,3 % | 148 s | 3950 | ±0,12 °C | 100 cont. | 16 % | 7,0 % |
-| **14 (adotado)** | **25,9 s** | **10,6 %** | **88 s** | **3951** | **±0,11 °C** | 168 cont. | **13 %** | 7,0 % |
-| 18 | 25,8 s | 10,8 % | 88 s | 3951 | ±0,12 °C | 237 cont. | 12 % | 8,5 % |
+| 6 (professor) | 26,2 s | 9,2 % | 85 s | 3942 | ±0,17 °C | 63 cont. | 21 % | 4,2 % |
+| 10 | 26,0 s | 9,7 % | 85 s | 3954 | ±0,14 °C | 98 cont. | 16 % | 7,0 % |
+| **14 (adotado)** | **25,9 s** | **9,9 %** | **88 s** | **3953** | **±0,16 °C** | 162 cont. | **13 %** | 7,0 % |
+| 18 | 25,8 s | 10,0 % | 88 s | 3948 | ±0,16 °C | 227 cont. | 12 % | 8,5 % |
 
-- Com 6× e 10× o **ts passa de 100 s**: o resíduo da triangular mais o ruído deixa Tp fora da faixa de 2 % (±0,2 °C)
-  depois do degrau. Com 14× o ts fica em 88 s.
-- 14× também reduz o sobrepasso com erro de ganho (Kp + 20 %: 21 → 13 %).
-- De 14× para 18× quase nada melhora e o ruído em u sobe 40 %. Com 14×, σ(u) ≈ 170 contagens (0,8 % de U_MAX).
-- **Cuidado com o ts**: a faixa de 2 % de um degrau de 10 °C é ±0,2 °C, perto do resíduo da triangular mais o
-  ruído (±0,11 °C + σ 0,05). O ts medido na bancada vai variar de um ensaio para outro; o Mp e o tr são mais estáveis.
+- Com o modelo nominal, **todos os fatores cumprem** a especificação: tr, Mp, ts, ISE e o resíduo da triangular
+  quase não mudam.
+- O que muda é a **sensibilidade a erro de ganho**: com Kp 20 % acima do modelo (fit de ~92 %, erro dessa ordem é
+  plausível), o sobrepasso vai de 21 % (6×) para 13 % (14×). Com Kp abaixo do modelo, fica entre 4 e 8,5 %.
+- O custo é o ruído do sensor passado a u: 162 contagens com 14× (0,8 % de U_MAX), contra 63 com 6×.
+  De 14× para 18× quase nada melhora e o ruído sobe 40 %.
+- **O ts não serve para escolher o fator**: a faixa de 2 % de um degrau de 10 °C é ±0,2 °C, perto do resíduo da
+  triangular mais o ruído (±0,16 °C + σ 0,05). Um sorteio diferente do ruído muda o ts de 85 para ~150 s (aconteceu
+  entre o Octave e o MATLAB). Na bancada o ts vai variar de um ensaio para outro; Mp, tr e ISE são mais estáveis.
+- Alternativa igualmente defensável: ficar com o **6× do professor** (menos ruído, cumpre com o modelo nominal) e
+  citar a maior sensibilidade a erro de ganho como limitação.
 
-### 4.10 Resultado da simulação (seção 5 do `.m`, planta contínua, ruído de 0,05 °C, triangular AMP_W = 2)
+### 4.10 Resultados das simulações (02/12/2026, AMP_W = 2 °C provisório)
+
+**Seção 5 do `.m`** (nossa simulação, igual ao firmware: planta contínua, ruído de 0,05 °C, triangular):
 
 | `b` | tr | Mp | ts | ISE (2100–3000 s) | Triangular | Degrau de W (1000 s) | Saturado |
 |---|---|---|---|---|---|---|---|
-| 0 desligado | 22,4 s | 20 % | > 200 s | 5858 | ±2,21 °C | −4,2 / +1,9 °C | 11 s |
-| **1 só senoide** | **25,9 s** | **10,6 %** | **88 s** | **3951** | **±0,11 °C** | −1,3 / +0,7 °C | 11 s |
-| 2 degrau + senoide | 25,7 s | 11,2 % | (159 s)* | 3954 | ±0,15 °C | −1,2 / +0,8 °C | 11 s |
+| 0 desligado | 21,8 s | 19,7 % | > 200 s | 5956 | ±2,24 °C | −4,2 / +1,7 °C | 11 s |
+| **1 só senoide** | **25,9 s** | **9,9 %** | **88 s** | **3953** | **±0,16 °C** | −1,3 / +0,7 °C | 11 s |
+| 2 degrau + senoide | 25,6 s | 10,4 % | 88 s | 3951 | ±0,20 °C | −1,2 / +0,9 °C | 14 s |
 
-\* ts sensível ao ruído (ver 4.9). Conferências: o Python (`proj2cdig_sim.py`) dá os mesmos números; a lei do
-firmware, testada em C (float) contra planta contínua sem ruído, dá tr 25,6 s, Mp 10,1 %, ts 88 s e triangular
+**Seção 7 do `.m`** (`Prj2CDig.slx` do professor com os nossos K, Ki, Nb, L e Lo; parte a frio, sem ruído):
+- sem observador, Y oscila ~±1,3 °C de 1800 a 3000 s; com observador, Y fica praticamente liso;
+- degraus sem perturbação (400 e 1200 s) com Mp ≈ 10 %; no degrau de 2800 s o Mp sai menor (u encosta em
+  21000 no início da subida e o anti-windup do professor congela o integrador);
+- **ISE = 3733** com anti-windup e observador (3744 antes de centralizar a triangular; 5 % abaixo dos 3953 da
+  seção 5: sem ruído, observador alimentado com o u antes da saturação, outro anti-windup).
+
+**Conferências**: o Python (`proj2cdig_sim.py`) e o Octave dão os mesmos números (com outro sorteio de ruído); a lei
+do firmware, testada em C (float) contra planta contínua sem ruído, dá tr 25,6 s, Mp 10,1 %, ts 88 s e triangular
 ±0,04 °C (`b 1`).
+
+**Para o relatório — o que o ISE mede**: na janela de 2100 a 3000 s há duas trocas de referência de 10 °C (2400 e
+2800 s). Logo após cada uma o erro começa em 10 °C e cai em ~25 s: esses dois transitórios dão quase todo o ISE
+(~3700). A triangular atenuada (±0,16 °C) contribui com menos de 30. Por isso o ISE quase não muda com o fator do
+observador (3942 a 3954), e o `b 0` dá 5956 porque a triangular amplificada (±2,2 °C) passa a pesar.
+
+**Para o relatório — a triangular**: o observador modela só a fundamental (ω0, 0,81 da amplitude); a 3ª harmônica
+(1/9) e as seguintes não são compensadas, mas o processo as atenua (|Gn| = 0,11 em 3ω0): sobram ~±0,02 °C (nota 1
+do roteiro, "rejeita em torno de 99 %"). O d̂ aparece como senoide, não como triangular. O `show_fft_W.m` do
+professor mostra os picos em ω0, 3ω0, 5ω0.
 
 ---
 
 ## 5. Fases
 
-### Fase 0 — Ajustar a perturbação na bancada
+| Fase | O quê | Situação |
+|---|---|---|
+| 0A | curva estática do cooler (29/11) | **feita** |
+| 0B | triangular em malha aberta → AMP_W | pendente (bancada) |
+| 1 | rodar o `Prj2CDig.slx` do professor (passo 1) | **feita** (seção 7 do `.m`, 02/12) |
+| 2 | projeto discreto (passos 2–5 e 9) | **feita** (seções 2–6, 8 e 9 do `.m`) |
+| 3 | firmware (passo 6) | **pronto e compilado**; falta gravar e testar |
+| 4 | ensaios (passo 7) | pendente (bancada) |
+| 5 | análise, relatório, vídeo, apresentação (passos 8, 10–12) | ferramentas prontas; entregas pendentes |
+
+### 5.1 Fase 0 — perturbação na bancada
 **Parte A, curva do cooler: feita em 29/11/2026** (`proj2cdig/dados/proj1cdig_coleta_2026-11-29_13-13-23.csv`;
 malha aberta, u = 10200, Ta ≈ 30 °C, cada nível até ESTÁVEL, `w0` entre eles):
 
@@ -202,33 +237,15 @@ malha aberta, u = 10200, Ta ≈ 30 °C, cada nível até ESTÁVEL, `w0` entre el
 
 - Cada nível leva **13–26 min** para estabilizar. Ruído de Tp: σ ≈ 0,06 °C (0,075 com o cooler girando).
 - Com Ta ≈ 30 °C, u = 10200 dá ~51 °C: o u0 para 50 °C cai para ~9750 (1 °C ≈ 450 contagens).
-- **Só mexer no u de malha aberta depois do ESTÁVEL (25–30 min)** e corrigir numa tacada só. Anotar Ta e u0.
+- **Só mexer no u de malha aberta depois do ESTÁVEL (25–30 min)**, numa tacada só. Anotar Ta e u0.
 - A perturbação periódica precisa da região rápida do cooler, **800..1020** (`wp 910 110`).
-- Perturbação constante escolhida: **w = 900** (−5,6 °C ≈ 2550 contagens de u).
+- Perturbação constante: **w = 900** (−5,6 °C ≈ 2550 contagens de u) → `AMP_DC = 5.6`.
 
-**Parte B, teste da triangular: pendente** (firmware `proj2cdig`, comando `wp` sem regravar):
-1. `o 9800` (ou o u0 do dia) até ESTÁVEL em ~50 °C.
-2. `wt` com a faixa padrão 800..1020, **15 min** (~9 períodos).
-3. **Critério**: oscilação de Tp claramente acima de ±0,3 °C (senão não há o que atenuar), sem achatar num lado.
-4. Se fraca: `wp 900 123`. Se deformada pelo salto 900–1000, recentrar a faixa.
-5. Faixa final em `COOLER_OFFSET`/`COOLER_AMP`; amplitude medida *a* em **AMP_W = a/(0,81·0,31) ≈ 4·a** no `.m`.
+**Parte B** (pendente): ver o passo B1 da seção 6.
 
-### Fase 1 — Passo 1 do roteiro: rodar o modelo do professor
-O roteiro novo pede "simular o controlador contínuo no espaço de estados Prj2CDig.slx", mas o `Prj2CDig.slx` novo é
-o **digital** (Figura 3). A seção 7 do `.m` roda esse `.slx` com os nossos K, Ki, Nb, L e Lo, nas 4 combinações de
-anti-windup e observador (como o script do professor), com perturbação triangular. **Copiar
-`Referencias/Prj2CDig.slx` (e os `_EEPI`/`_Obs`, se quiser) para `proj2cdig/`.** O modelo contínuo da versão anterior
-(1ª ordem) não faz mais parte do roteiro.
-
-### Fase 2 — Projeto discreto (passos 2 a 5 e 9) — refeita em 02/12/2026
-- `proj2cdig_m.m`: seções 2 (modelo), 3 (controlador), 4 (observadores), 5 (ensaio simulado com as métricas do
-  roteiro, figuras em `outputs/fase2/`), 6 (compromisso do fator), 8 (linhas `OBS_*` do firmware), 9 (LaTeX).
-- `proj2cdig_sim.py`: as mesmas contas em Python (conferência independente).
-- **Ajustar com a bancada**: AMP_W (Fase 0B), u0/Ta do dia; fator do observador se aparecer sobrepasso.
-
-### Fase 3 — Firmware (passo 6) — refeita (compila sem avisos no ESP-IDF 5.3; falta gravar e testar)
+### 5.2 Fase 3 — o firmware
 - `proj2cdig/firmware/`: todos os modos do Prj1, `wp`, e o **modo OBS** na estrutura do professor, período
-  `OBS_TS_MS = 2743`. Constantes no fim do `proj2cdig_config.h` (geradas pela seção 8 do `.m`).
+  `OBS_TS_MS = 2743`. Constantes no fim do `proj2cdig_config.h` (geradas pela seção 8 do `.m`; iguais às do MATLAB).
 - Lei por amostra, em desvio em torno do ponto de entrada no modo (u0 = u atual, y0 = Tp da primeira leitura):
 
   ```
@@ -248,38 +265,79 @@ anti-windup e observador (como o script do professor), com perturbação triangu
   |---|---|
   | `n [ref]` | entra no modo OBS (ref padrão 50). Parte do u atual: entrar com Tp estável |
   | `b 0` / `b 1` / `b 2` | compensação desligada / **só senoide (padrão)** / degrau + senoide |
-  | `f [r_baixa r_alta meio]` | ensaio da Fig. 4, 3600 s: quadrada 45/55 °C a cada 400 s (começa em 45), cooler desligado até 1000 s, `COOLER_CONST` até 1800 s, **triangular** `COOLER_OFFSET ± COOLER_AMP` até 3000 s, constante até 3600 s. Em 3000 s imprime **`#METRICAS ... tr= Mp= ts= | ISE(2100-3000 s)=`** (para mostrar na apresentação) |
+  | `f [r_baixa r_alta meio]` | ensaio da Fig. 4, 3600 s: quadrada 45/55 °C a cada 400 s (começa em 45), cooler desligado até 1000 s, `COOLER_CONST` até 1800 s, **triangular** `COOLER_OFFSET ± COOLER_AMP` até 3000 s, constante até 3600 s. Em 3000 s imprime **`#METRICAS ... tr= Mp= ts= \| ISE(2100-3000 s)=`** |
   | `r <ref>` | degrau de referência (vale no OBS) |
 
 - Saída `D,t_s,k,modo,u,w,tp,ta,ref,aw,dhat,obs`. Logger `proj2cdig_logger.py`; figuras `proj2cdig_plot.py`;
   métricas `proj2cdig_analise.py`.
-- Gravar de um caminho curto, `C:\cdig\fw2` (o ESP-IDF falha com o caminho longo com espaços).
-
-### Fase 4 — Ensaios (passo 7, ~3,5 h de bancada) — comandos em `proj2cdig_instrucao.md`
-1. Fase 0B (triangular em malha aberta) → AMP_W.
-2. Entrada no OBS e um degrau de 10 °C sem cooler (conferência rápida de tr, Mp, ts).
-3. **Ensaio de 1 h com `b 0`** (Fig. 2 do roteiro: triangular amplificada).
-4. **Ensaio de 1 h com `b 1`** (Fig. 4: o principal; tr, Mp, ts e ISE para o relatório).
-5. *Opcional*: ensaio com `b 2`.
-
-### Fase 5 — Análise e entregas
-- `proj2cdig_analise.py`: tr, Mp, ts no degrau de 2800 s (Tp filtrado; Mp bruto entre parênteses), ISE de 2100 a
-  3000 s, resíduo da triangular, degrau de W; figura estilo Fig. 4 e comparação dos arquivos.
-- Relatório rPrj2CDig (template, código no GitHub; seção 9 do `.m` gera as equações em LaTeX), vídeo de 5–7 min
-  (slides), apresentação presencial com o ensaio de 1 h e as métricas na tela.
-- Justificar no relatório a "resolução de 14 bits": o ADC do ESP32 é de 12 bits, mas cada leitura é a média de
-  ~1600 conversões em 400 ms (ganho de resolução de ~5 bits por sobreamostragem, com o ruído servindo de dither);
-  o RC da entrada (75 Ω + 1 µF, corte ~2 kHz) só limpa o ruído de alta frequência, quem filtra de fato é a média.
 
 ---
 
-## 6. Ordem prática
+## 6. Sequência do que falta
 
-```
-Fase 0B (bancada, AMP_W) ─┐
-                          ├─► rodar o .m (seções 0–9) ─► gravar firmware ─► Fase 4 ─► Fase 5
-Fase 2/3 (prontas) ───────┘
-```
+Em ordem. Cada passo diz onde, o gatilho para seguir e o que sai dele. Os comandos detalhados da bancada estão no
+`proj2cdig_instrucao.md` (Etapas 0–5).
+
+### A. Fechar o MATLAB (sem bancada, ~15 min)
+
+| # | Passo | Gatilho / saída |
+|---|---|---|
+| A1 | Rodar o `proj2cdig_m.m` inteiro (versão com a triangular centrada e títulos nos dois painéis); `dbcont` nas pausas da seção 7 | seção 8 imprime as mesmas `OBS_*` do `config.h`; figuras (`proj2cdig_ensaio_simulado.png`, `proj2cdig_degrau_2800.png`) e `proj2cdig_matrizes.tex` em `outputs/A/` |
+| A2 | Salvar prints dos scopes do `Prj2CDig.slx` (4 rodadas) e do diagrama com o ISE no Display, em `outputs/A/` | figuras do passo 1 do roteiro para o relatório |
+| A3 | Commit (pedir ao Claude) | figuras e `.tex` no GitHub |
+
+### B. Bancada (~4 h; levar o notebook com o logger e o MATLAB)
+
+| # | Passo | Comando / gatilho | Saída |
+|---|---|---|---|
+| B0 | Gravar o firmware | `robocopy ... C:\cdig\fw2`, `idf.py -p COMx flash` → `Hard resetting`; no logger, `#proj2cdig iniciado (Fase 3) ... Ts_OBS=2743 ms` | placa com o modo OBS |
+| B1 | Triangular em malha aberta (Fase 0B) | `o 9800` → ESTÁVEL (25–30 min) → `wt` 15 min → oscilação > ±0,3 °C? (senão `wp 900 123`) → `w0` | CSV `triangular_ma`; anotar *a*, faixa `wp`, u0, Ta |
+| B2 | Atualizar AMP_W (pode ser no intervalo) | `AMP_W = 4*a` na seção 0; rodar o `.m` | simulação com a perturbação real; conferir se o resíduo previsto fica < 0,3 °C |
+| B3 | Entrar no OBS e conferir um degrau | `n 45` → ESTÁVEL → `r 55` (5 min) → `r 50` | CSV `degrau_obs`; Mp ~10 %, tr ~26 s? Se Mp ≫ 20 %, parar e analisar (erro de ganho) |
+| B4 | Ensaio de 1 h com `b 0` | `--cmd "b 0" --cmd "f"`; não digitar nada; anotar o `#METRICAS` em 3000 s; Ctrl+C após `#ENSAIO2 concluido` | CSV `ensaio_obs0` (Fig. 2 do roteiro) |
+| B5 | Ensaio de 1 h com `b 1` (**o principal**) | `r 50` → ESTÁVEL → `--cmd "b 1" --cmd "f"`; anotar o `#METRICAS` | CSV `ensaio_obs1`: tr, Mp, ts, ISE do relatório |
+| B6 | *Opcional*: ensaio com `b 2` | igual ao B5 com `b 2` | CSV `ensaio_obs2` |
+
+Se o tempo for curto, a ordem de prioridade é **B0 → B1 → B5 → B4** (o B3 pode ficar dentro do B5: os degraus de
+400 e 1200 s do ensaio são sem cooler).
+
+### C. Análise (sem bancada, ~1 h)
+
+| # | Passo | Saída |
+|---|---|---|
+| C1 | `python proj2cdig_analise.py dados\proj2cdig_ensaio_obs0_*.csv dados\proj2cdig_ensaio_obs1_*.csv` | linha "ROTEIRO" (tr, Mp, ts, ISE), resíduo da triangular, figuras `_analise.png` e `proj2cdig_comparacao.png` |
+| C2 | Conferir contra a especificação | Mp ≈ 10 %, tr ≈ 25 s, ts < 100 s, triangular < 0,3 °C com `b 1`; se algo falhar, discutir o compromisso (passo 9 do roteiro) ou refazer o par com os dados |
+| C3 | Figuras do relatório: `python proj2cdig_plot.py dados\proj2cdig_ensaio_obs1_<data>.csv --relatorio --duas-colunas --senoide --formato pdf` | PDFs no visual do relatório |
+| C4 | Comparar bancada × simulação (mesmo AMP_W) | tabela para o relatório |
+| C5 | Commit (pedir ao Claude) | dados e figuras no GitHub (código no GitHub é exigido pelo roteiro) |
+
+### D. Relatório rPrj2CDig (template do professor; LaTeX no Overleaf)
+
+| Seção | Conteúdo | De onde vem |
+|---|---|---|
+| Introdução | objetivo, processo térmico do Prj1, perturbação triangular | seção 1 deste plano |
+| Modelo | P2DZ do Prj1, forma modal, discretização de Euler com Ts = Td/2 e atraso na saída, comparação com o ZOH | 4.3; seção 2 do `.m`; `proj2cdig_matrizes.tex` |
+| Controlador | canal I, alocação dos 5 polos, ajuste de ζ e ωn, K, Ki, Nb, Y/R | 4.4; seção 3; `.tex` |
+| Observador | gerador da senoide, observador aumentado, polos, L; por que serve para a triangular | 4.5, 4.10; seção 4; `.tex` |
+| Anti-windup | integração condicional | 4.6 |
+| Simulação | ensaio da Fig. 4 (seção 5) e o `Prj2CDig.slx` do professor (seção 7); amplificação sem observador | 4.7, 4.10; figuras de `outputs/A/` |
+| Compromisso | fator do observador, sensibilidade a erro de ganho, ts sensível ao ruído | 4.9 (passo 9 do roteiro) |
+| Implementação | firmware, Ts, variáveis de desvio, comandos, métricas na placa; resolução (média de 1600 leituras ≈ 14 bits) | 5.2; nota da seção 2 |
+| Resultados | ensaios `b 0` e `b 1`: tr, Mp, ts, ISE, resíduo da triangular, Ta | passo C |
+| Conclusão | o que atendeu, compromissos, melhorias (3ª harmônica, observador de degrau) | — |
+| Código | link do GitHub | — |
+
+### E. Vídeo (5–7 min, de preferência com slides)
+Roteiro sugerido: objetivo e especificações (30 s) → modelo e discretização (1 min) → controlador e polos (1 min) →
+observador e por que serve para a triangular (1 min) → simulação com e sem observador (1 min) → bancada: ensaio de
+1 h e `#METRICAS` (1,5 min) → conclusão (30 s). Slides: pedir ao Claude (tipo Slides) quando os resultados de
+bancada existirem.
+
+### F. Apresentação presencial (passo 12)
+- Levar a placa montada, o notebook com o logger e o firmware já gravado.
+- Antes: `o <u0>` até ESTÁVEL perto de 50 °C (30 min) → `n 50`.
+- Rodar o ensaio de 1 h com `b 1` (`--cmd "b 1" --cmd "f"`) e mostrar na tela o gráfico ao vivo e, em 3000 s, a
+  linha **`#METRICAS ... tr= Mp= ts= | ISE=`** (o roteiro pede tr, Mp, ts e ISE na tela).
 
 ---
 
@@ -293,6 +351,7 @@ Fase 2/3 (prontas) ───────┘
 | `proj1cdig/` | Prj1 completo (firmware, logger, MATLAB, dados, outputs A–E) | **não alterar** sem pedido explícito |
 | `proj1cdig_relatorio/` | relatório do Prj1 (LaTeX, template IFAC) | idem |
 | `proj2cdig/` | **tudo do Prj2 vai aqui** | nomes de arquivo com prefixo `proj2cdig` |
+| `proj2cdig/outputs/A/` | figuras e `proj2cdig_matrizes.tex` do `proj2cdig_m.m` e prints do `Prj2CDig.slx` | o `.m` grava aqui (`DIR_OUT`) |
 | `proj2cdig/Prj2CDig*.slx` | cópias dos modelos do professor (para a seção 7 do `.m`) | fora do Git (do professor) |
 | `Projeto-de-Controle-Digital/` | submódulo: repositório do colega Cristiano (`CristianoCTS`) | **somente leitura**. Nunca editar, commitar ou mover nada dentro |
 | `Referencias/` | roteiros, scripts e modelos do professor; livro | **somente leitura**; fora do Git (direitos autorais) |
@@ -329,21 +388,25 @@ Fase 2/3 (prontas) ───────┘
 | ζ e ωn ajustados no Y/R discreto | dá exatamente Mp = 10 % e Tr = 25 s com o atraso |
 | Observador só senoide como padrão (`b 1`) | é o do roteiro; o canal I cuida da perturbação constante |
 | Observador recebe u aplicado (saturado) | não erra durante a saturação |
-| Observador 14× os polos-base | ts < 100 s e menos sensibilidade a erro de ganho que 6× e 10×, sem o ruído do 18× (4.9) |
+| Observador 14× os polos-base | menos sensibilidade a erro de ganho que 6× e 10×, sem o ruído do 18× (4.9) |
 
 ## 9. Questões em aberto
 
-- [ ] Faixa do cooler e AMP_W com `wt` (Fase 0B).
-- [ ] ts medido na bancada perto do limite de 100 s (4.9): se passar, testar 18× ou filtrar Tp com 5 amostras na métrica.
+- [ ] Faixa do cooler e AMP_W com `wt` (B1).
+- [ ] ts medido na bancada perto do limite de 100 s (4.9): é sensível ao ruído; se passar, repetir o ensaio ou filtrar
+      Tp com 5 amostras na métrica.
 - [ ] Mp com erro de ganho: se a bancada der sobrepasso bem acima de 10 %, refazer o par (ζ maior) com os dados.
+- [ ] Fator do observador: 14× (adotado) ou 6× do professor — decidir com o B3/B5 (4.9).
+- [x] Seção 7 (`Prj2CDig.slx` do professor) rodada no MATLAB em 02/12: comportamento igual ao da seção 5; ISE 3733.
+- [x] O observador de senoide serve para a triangular (4.10).
 
 ## 10. Status
 
 | Fase | Situação |
 |---|---|
-| 0 — Perturbação na bancada | parte A feita (29/11); parte B (triangular, `wt`) pendente |
-| 1 — Modelo do professor | seção 7 do `.m` pronta; copiar o `Prj2CDig.slx` novo para `proj2cdig/` e rodar |
-| 2 — Projeto discreto | refeito para o roteiro novo (02/12); testado no Octave e em Python |
-| 3 — Firmware | refeito: modo OBS na estrutura do professor, ensaio `f` com triangular e métricas; compila; falta gravar e testar |
-| 4 — Ensaios | pendente |
-| 5 — Análise e entregas | `proj2cdig_analise.py` atualizado (testado com dados simulados); relatório e vídeo pendentes |
+| 0 — Perturbação na bancada | parte A feita (29/11); parte B (triangular, `wt`) pendente — passo B1 |
+| 1 — Modelo do professor | **feita** (02/12): seção 7 rodada, 4 combinações, ISE 3733 |
+| 2 — Projeto discreto | **feita** (02/12): MATLAB, Octave e Python conferem; figuras finais no passo A1 |
+| 3 — Firmware | pronto e compilado; gravar no passo B0 |
+| 4 — Ensaios | pendente — passos B1 a B6 |
+| 5 — Análise e entregas | ferramentas prontas (`proj2cdig_analise.py`, `proj2cdig_plot.py`, `outputs/A/proj2cdig_matrizes.tex`); relatório, vídeo e apresentação pendentes — passos C a F |

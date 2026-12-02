@@ -18,7 +18,7 @@
 %   6    tabela de compromisso dos polos do observador (passos 5 e 9 do roteiro)
 %   7    o mesmo projeto rodando no Prj2CDig.slx do professor (se o arquivo estiver nesta pasta)
 %   8    linhas OBS_* para o proj2cdig_config.h do firmware
-%   9    equações e matrizes em LaTeX para o relatório (outputs/proj2cdig_matrizes.tex)
+%   9    equações e matrizes em LaTeX para o relatório (outputs/A/proj2cdig_matrizes.tex)
 % Conferência independente em Python: proj2cdig_sim.py.
 %
 % Variáveis que o Prj2CDig.slx do professor lê do workspace (NÃO renomear):
@@ -51,7 +51,8 @@ RUIDO  = 0.05;      % desvio-padrão do ruído de Tp [°C] (Fase 0: 0,06; 0,075 
 OBS_FATOR   = 14;          % polos do observador = OBS_FATOR × polos-base (seção 4). Professor: 6;
                            % 14 saiu da tabela de compromisso da seção 6 (plano, 4.9)
 OBS_FATORES = [6 10 14 18];   % fatores comparados na tabela da seção 6
-SALVAR_FIG  = true;        % grava as figuras em outputs/fase2/
+SALVAR_FIG  = true;        % grava as figuras em DIR_OUT
+DIR_OUT     = 'outputs/A'; % figuras e .tex gerados por este script
 
 %% 1. Modelo identificado no Prj1 (PRBS de 12/11/2026)
 %                    1 + Tz s
@@ -192,8 +193,8 @@ for bm = 0:2
 end
 sgtitle(sprintf('Ts = Td/2 = %.3f s, observador %g×, AMP\\_W = %g °C (triangular)', Ts, OBS_FATOR, AMP_W))
 if SALVAR_FIG
-    if ~isfolder('outputs/fase2'), mkdir('outputs/fase2'); end
-    exportgraphics(gcf, 'outputs/fase2/proj2cdig_ensaio_simulado.png', 'Resolution', 150);
+    if ~isfolder(DIR_OUT), mkdir(DIR_OUT); end
+    exportgraphics(gcf, fullfile(DIR_OUT, 'proj2cdig_ensaio_simulado.png'), 'Resolution', 150);
 end
 
 % Zoom no degrau de 2800 s (onde se medem tr, Mp e ts) e erro na janela do ISE
@@ -214,7 +215,7 @@ xline([1800 2100 3000], ':', {'triangular', 'ISE', 'fim'}); xlabel('t [s]'); yla
 title('Erro (picos das trocas de referência fora do quadro)')
 legend(strcat('observador', {' '}, NOME_B), 'Location', 'southoutside', 'Orientation', 'horizontal')
 if SALVAR_FIG
-    exportgraphics(gcf, 'outputs/fase2/proj2cdig_degrau_2800.png', 'Resolution', 150);
+    exportgraphics(gcf, fullfile(DIR_OUT, 'proj2cdig_degrau_2800.png'), 'Resolution', 150);
 end
 
 %% 6. Compromisso dos polos do observador só senoide (b 1)  [passos 5 e 9 do roteiro]
@@ -249,17 +250,23 @@ if isfile('Prj2CDig.slx')
     mdl = 'Prj2CDig';
     open_system(mdl);
     Sat = umax;  L = Ls(1:4);  Lo = Ls(5:6);              % nomes que o .slx lê
-    AmpW0 = 2*w0/pi;  xii = -1;                           % triangular de -1 a 1 (integral da quadrada)
+    AmpW0 = 2*w0/pi;  xii = 1;                            % triangular de -1 a 1: integral da quadrada
+                                                          % (que começa negativa) partindo de +1
     x1i = Tp1*Ta;  x2i = Tp2*Ta;                          % processo parte de Tp = Ta
     set_param([mdl '/Step2'], 'After',  '-AMP_DC');
     set_param([mdl '/Step1'], 'Before', '-AMP_W');
     set_param([mdl '/Manual Switch1'], 'sw', '0');       % 0 = triangular (1 = senoide)
     % como no script do professor: 4 simulações, a última com anti-windup e observador ligados
+    NOME_SN = {'sem', 'com'};
     for aw_on = [0 1]
         for obs_on = [0 1]
             set_param([mdl '/Anti-WindUp'], 'sw', num2str(1 - aw_on));   % 0 = com anti-windup
             set_param([mdl '/ObsW'], 'sw', num2str(1 - obs_on));         % 0 = com observador
             fprintf('Prj2CDig.slx: anti-windup %d, observador %d\n', aw_on, obs_on);
+            titulo = [NOME_SN{aw_on + 1} ' anti-windup, ' NOME_SN{obs_on + 1} ' observador'];
+            sc = get_param([mdl '/Prj2CDig'], 'ScopeConfiguration');      % 2 painéis: título nos dois
+            for dsp = 1:2, sc.ActiveDisplay = dsp;  sc.Title = titulo;  end
+            sc = get_param([mdl '/Prj2_Ta_W'], 'ScopeConfiguration');  sc.Title = titulo;
             sim(mdl);
             if ~(aw_on && obs_on)
                 disp('  >> veja os scopes "Prj2CDig" e "Prj2_Ta_W" e digite dbcont para a próxima');
@@ -288,7 +295,7 @@ for i = 1:6, fprintf('#define OBS_L%d             %s\n', i, fx(Ls(i))); end
 for i = 1:7, fprintf('#define OBS_LD%d            %s\n', i, fx(LD(i))); end
 
 %% 9. Matrizes e equações para o relatório (LaTeX)
-% Gera outputs/proj2cdig_matrizes.tex (vírgula decimal, 4 algarismos significativos) e mostra no
+% Gera outputs/A/proj2cdig_matrizes.tex (vírgula decimal, 4 algarismos significativos) e mostra no
 % Command Window. No Overleaf: \input{proj2cdig_matrizes} (precisa do amsmath, que o modelo IFAC já
 % carrega). Uma equação por bloco, para caber numa coluna do modelo IFAC; se a A_o não couber,
 % envolver em \resizebox{\columnwidth}{!}{$ ... $}.
@@ -329,10 +336,11 @@ Tx = [
  eq(['\mathrm{eig}(A_o - L\,C_o) = \{' lstc(sort(eig(Aos - Ls*Cos), 'descend')) '\}'])
 ];
 fprintf('\n');  fprintf('%s\n', Tx{:});
-if ~isfolder('outputs'), mkdir('outputs'); end
-fid = fopen('outputs/proj2cdig_matrizes.tex', 'w', 'n', 'UTF-8');
+if ~isfolder(DIR_OUT), mkdir(DIR_OUT); end
+arq_tex = fullfile(DIR_OUT, 'proj2cdig_matrizes.tex');
+fid = fopen(arq_tex, 'w', 'n', 'UTF-8');
 fprintf(fid, '%s\n', Tx{:});  fclose(fid);
-fprintf('\nGravado em outputs/proj2cdig_matrizes.tex\n');
+fprintf('\nGravado em %s\n', arq_tex);
 
 
 %% Funções locais (o MATLAB exige que fiquem no fim do script)
