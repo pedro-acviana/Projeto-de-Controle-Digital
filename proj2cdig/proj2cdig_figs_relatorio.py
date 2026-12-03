@@ -113,7 +113,7 @@ def main():
         print(f'{nome:13s} {em(H, S.w0):7.4f} {em(H, 3 * S.w0):7.4f} {em(H, 5 * S.w0):7.4f}   '
               f'{np.abs(H)[i]:.3f} ({w[i]:.4f})')
     # resíduo previsto da triangular: amplitude de pico A_W (em °C de efeito estático) → série de Fourier
-    for AW in (2.0,):
+    for AW in (S.AMP_W,):
         for nome, H in (('malha aberta', Gma), ('b 0', H0), ('b 1', H1)):
             harm = [8 / np.pi ** 2 / k ** 2 * AW * em(H, k * S.w0) for k in (1, 3, 5, 7)]
             print(f'AMP_W = {AW}: {nome:13s} harmônicas 1,3,5,7 -> ' + ', '.join(f'{h:.3f}' for h in harm)

@@ -143,52 +143,65 @@ abaixo de 0 com erro negativo. (O `.slx` do professor congela sempre que satura.
 
 ### 4.7 Sem observador a malha amplifica a triangular
 O par complexo tem ωn = 0,073 rad/s, quase em cima de ω0 = 0,065 rad/s: a malha de 2ª ordem com Mp = 10 % tem um
-pico de sensibilidade justamente na frequência da perturbação. Com o observador desligado (`b 0`) a triangular de
-±0,50 °C em malha aberta vira **±2,2 °C** em malha fechada; com o observador, **±0,11 °C**. É o argumento central
-do relatório para o observador.
+pico de sensibilidade justamente na frequência da perturbação (ganho 4,7× o de malha aberta em ω0). Com a
+perturbação medida (AMP_W = 5,8, ±1,45 °C em malha aberta), o `b 0` deixa **±6,25 °C** em malha fechada (4,3×) e o
+`b 1`, **±0,21 °C**. É o argumento central do relatório para o observador.
 
 ### 4.8 Extra: observador de degrau + senoide (`b 2`)
 Mantido do projeto anterior: um estado a mais (s0, d = s0 + s1, s0(k+1) = s0) para o observador também estimar o
 nível constante do cooler. No roteiro novo a perturbação constante fica a cargo do canal I, então o **padrão é o
 `b 1` (só senoide, o do roteiro)**; o `b 2` fica como comparação. Na simulação ele estima o nível do cooler
-(d̂ ≈ −2550) e reduz um pouco a queda no degrau de W (−1,2 contra −1,3 °C), com resíduo da triangular um pouco
-maior (±0,15 °C).
+(d̂ ≈ −2550) e reduz um pouco a queda no degrau de W (−1,2 contra −1,3 °C), mas com a triangular medida fica pior
+que o `b 1` no que o roteiro mede: resíduo ±0,29 °C e ts 112 s.
 
 ### 4.9 Por que 14× no observador (o professor usa 6×)
 O roteiro manda refinar os polos do observador na simulação (passo 5) e justificar o compromisso (passo 9). A
-seção 6 do `.m` imprime a tabela (observador só senoide, ensaio `f` simulado com ruído de 0,05 °C, AMP_W = 2;
-números do MATLAB, 02/12/2026):
+seção 6 do `.m` imprime a tabela (observador só senoide, ensaio `f` simulado com ruído de 0,05 °C, **AMP_W = 5,8**
+medido; números do MATLAB, 03/12/2026):
 
 | Fator | tr | Mp | ts | ISE | Triangular | σ(u) por ruído | Mp, Kp + 20 % | Mp, Kp − 20 % |
 |---|---|---|---|---|---|---|---|---|
-| 6 (professor) | 26,2 s | 9,2 % | 85 s | 3942 | ±0,17 °C | 63 cont. | 21 % | 4,2 % |
-| 10 | 26,0 s | 9,7 % | 85 s | 3954 | ±0,14 °C | 98 cont. | 16 % | 7,0 % |
-| **14 (adotado)** | **25,9 s** | **9,9 %** | **88 s** | **3953** | **±0,16 °C** | 162 cont. | **13 %** | 7,0 % |
-| 18 | 25,8 s | 10,0 % | 88 s | 3948 | ±0,16 °C | 227 cont. | 12 % | 8,5 % |
+| 6 (professor) | 26,5 s | 8,8 % | 151 s | 3940 | ±0,23 °C | 63 cont. | 21 % | 4,2 % |
+| 10 | 26,3 s | 9,3 % | 88 s | 3952 | ±0,19 °C | 98 cont. | 16 % | 7,0 % |
+| **14 (adotado)** | **26,2 s** | **9,4 %** | **88 s** | **3949** | **±0,21 °C** | 162 cont. | **13 %** | 7,0 % |
+| 18 | 26,1 s | 9,4 % | 110 s | 3943 | ±0,24 °C | 227 cont. | 12 % | 8,5 % |
 
-- Com o modelo nominal, **todos os fatores cumprem** a especificação: tr, Mp, ts, ISE e o resíduo da triangular
-  quase não mudam.
+(Com AMP_W = 2, em 02/12: resíduo de 0,14 a 0,17 °C e ts de 85 a 88 s para todos os fatores.)
+
+- Com o modelo nominal, **todos os fatores deixam o resíduo abaixo de 0,3 °C** (0,19 a 0,24 °C; o menor é o 10×);
+  tr, Mp e ISE quase não mudam.
 - O que muda é a **sensibilidade a erro de ganho**: com Kp 20 % acima do modelo (fit de ~92 %, erro dessa ordem é
   plausível), o sobrepasso vai de 21 % (6×) para 13 % (14×). Com Kp abaixo do modelo, fica entre 4 e 8,5 %.
 - O custo é o ruído do sensor passado a u: 162 contagens com 14× (0,8 % de U_MAX), contra 63 com 6×.
   De 14× para 18× quase nada melhora e o ruído sobe 40 %.
 - **O ts não serve para escolher o fator**: a faixa de 2 % de um degrau de 10 °C é ±0,2 °C, perto do resíduo da
-  triangular mais o ruído (±0,16 °C + σ 0,05). Um sorteio diferente do ruído muda o ts de 85 para ~150 s (aconteceu
-  entre o Octave e o MATLAB). Na bancada o ts vai variar de um ensaio para outro; Mp, tr e ISE são mais estáveis.
+  triangular mais o ruído (±0,21 °C + σ 0,05). Nesta rodada o 6× e o 18× passaram de 100 s; um sorteio diferente do
+  ruído muda o ts de um mesmo fator de 85 para ~150 s (aconteceu entre o Octave e o MATLAB). Na bancada o ts vai variar de um ensaio para outro; Mp, tr e ISE são mais estáveis.
 - Alternativa igualmente defensável: ficar com o **6× do professor** (menos ruído, cumpre com o modelo nominal) e
   citar a maior sensibilidade a erro de ganho como limitação.
 
-### 4.10 Resultados das simulações (02/12/2026, AMP_W = 2 °C provisório)
+### 4.10 Resultados das simulações (03/12/2026, AMP_W = 5,8 °C medido)
 
 **Seção 5 do `.m`** (nossa simulação, igual ao firmware: planta contínua, ruído de 0,05 °C, triangular):
 
 | `b` | tr | Mp | ts | ISE (2100–3000 s) | Triangular | Degrau de W (1000 s) | Saturado |
 |---|---|---|---|---|---|---|---|
-| 0 desligado | 21,8 s | 19,7 % | > 200 s | 5956 | ±2,24 °C | −4,2 / +1,7 °C | 11 s |
-| **1 só senoide** | **25,9 s** | **9,9 %** | **88 s** | **3953** | **±0,16 °C** | −1,3 / +0,7 °C | 11 s |
-| 2 degrau + senoide | 25,6 s | 10,4 % | 88 s | 3951 | ±0,20 °C | −1,2 / +0,9 °C | 14 s |
+| 0 desligado | 18,2 s | 48,9 %* | não acomoda | 19395 | ±6,25 °C | −4,2 / +1,7 °C | 143 s |
+| **1 só senoide** | **26,2 s** | **9,4 %** | **88 s** | **3949** | **±0,21 °C** | −1,3 / +0,7 °C | 14 s |
+| 2 degrau + senoide | 26,1 s | 9,7 % | 112 s | 3947 | ±0,29 °C | −1,2 / +0,9 °C | 16 s |
 
-**Seção 7 do `.m`** (`Prj2CDig.slx` do professor com os nossos K, Ki, Nb, L e Lo; parte a frio, sem ruído):
+\* sem significado: o degrau de 2800 s cai no meio da oscilação amplificada.
+Com AMP_W = 2 (02/12): `b 0` ±2,24 °C e ISE 5956; `b 1` ±0,16 °C e ISE 3953; `b 2` ±0,20 °C.
+
+- `b 1` atende tudo; u só encosta em 21000 nas trocas de referência. A simulação usa o u0 do modelo (10547); na
+  bancada (~8400) a folga até U_MAX é maior.
+- `b 0`: ±1,45 °C em malha aberta viram ±6,25 °C (4,3×; a análise linear prevê 4,7× na fundamental); Tp vai de 39 a
+  60 °C e u satura 143 s. Seguro, e é a Fig. 2 do roteiro.
+- Faixa realista para a bancada com `b 1`: **±0,21 a 0,31 °C** (a amplitude a 50 °C ~30 % maior e o ganho ~9 % acima
+  do modelo pioram; ver o alerta na seção 6).
+
+**Seção 7 do `.m`** (`Prj2CDig.slx` do professor com os nossos K, Ki, Nb, L e Lo; parte a frio, sem ruído;
+**rodada com AMP_W = 2**, refazer com 5,8 para o relatório):
 - sem observador, Y oscila ~±1,3 °C de 1800 a 3000 s; com observador, Y fica praticamente liso;
 - degraus sem perturbação (400 e 1200 s) com Mp ≈ 10 %; no degrau de 2800 s o Mp sai menor (u encosta em
   21000 no início da subida e o anti-windup do professor congela o integrador);
@@ -200,13 +213,14 @@ do firmware, testada em C (float) contra planta contínua sem ruído, dá tr 25,
 ±0,04 °C (`b 1`).
 
 **Para o relatório — o que o ISE mede**: na janela de 2100 a 3000 s há duas trocas de referência de 10 °C (2400 e
-2800 s). Logo após cada uma o erro começa em 10 °C e cai em ~25 s: esses dois transitórios dão quase todo o ISE
-(~3700). A triangular atenuada (±0,16 °C) contribui com menos de 30. Por isso o ISE quase não muda com o fator do
-observador (3942 a 3954), e o `b 0` dá 5956 porque a triangular amplificada (±2,2 °C) passa a pesar.
+2800 s). Logo após cada uma o erro começa em 10 °C e cai em ~25 s: com o observador, esses dois transitórios dão
+quase todo o ISE (3946 de 3954 no Python); a triangular atenuada soma 8. Por isso o ISE quase não muda com o fator do
+observador (3940 a 3952). Sem observador o ISE vai a ~19400, 12400 deles da triangular amplificada.
 
 **Para o relatório — a triangular**: o observador modela só a fundamental (ω0, 0,81 da amplitude); a 3ª harmônica
-(1/9) e as seguintes não são compensadas, mas o processo as atenua (|Gn| = 0,11 em 3ω0): sobram ~±0,02 °C (nota 1
-do roteiro, "rejeita em torno de 99 %"). O d̂ aparece como senoide, não como triangular. O `show_fft_W.m` do
+(1/9) e as seguintes não são compensadas e a 3ª ainda sai amplificada pelo zero em ω0 (ganho 0,24 em 3ω0, contra 0,12
+em malha aberta). Com AMP_W = 5,8 a previsão linear é 0,15 °C de resíduo, contra 7,1 sem observador: rejeita ~98 %
+(nota 1 do roteiro, "em torno de 99 %"). O d̂ aparece como senoide, não como triangular. O `show_fft_W.m` do
 professor mostra os picos em ω0, 3ω0, 5ω0.
 
 ---
@@ -241,7 +255,22 @@ malha aberta, u = 10200, Ta ≈ 30 °C, cada nível até ESTÁVEL, `w0` entre el
 - A perturbação periódica precisa da região rápida do cooler, **800..1020** (`wp 910 110`).
 - Perturbação constante: **w = 900** (−5,6 °C ≈ 2550 contagens de u) → `AMP_DC = 5.6`.
 
-**Parte B** (pendente): ver o passo B1 da seção 6.
+**Parte B, triangular em malha aberta: feita em 03/12/2026** (passo B1; u = 9800, Ta ≈ 29,9 °C):
+
+| Faixa (`wp`) | Trecho | Média de Tp | Oscilação de Tp (pico a pico) | *a* = (pico − vale)/2 |
+|---|---|---|---|---|
+| 800..1020 (`wp 910 110`, padrão) | 13–51 min | ~44,5 °C | ~2,3 °C | ~1,15 °C |
+| **577..1023 (`wp 800 223`, adotada)** | 71–97 min | ~45,5 °C | **2,9 °C** | **~1,45 °C** |
+
+- Tp **não estabilizou** antes do `wt` (52,9 °C e subindo aos 13 min). Não invalida *a*: a deriva lenta se soma à
+  oscilação; *a* foi lida nos últimos ciclos, com a média já parada.
+- O ponto de operação durante a triangular foi ~45,5 °C, não 50. O cooler tira calor em proporção a Tp − Ta, então a
+  50 °C deve mexer ~30 % mais (20/15,6): *a* ≈ 1,9 °C (estimativa).
+- Com u = 9800, Tp ia para ~53,5–54 °C → **u0 para 50 °C ≈ 8200–8400** (Ta 30 °C). Sugere ganho do processo ~9 %
+  acima do modelo (0,0024 contra 0,0022 °C/cont.) — estimativa grosseira, confirmar no ensaio de 1 h.
+- A média de Tp caiu ~8 °C com a triangular (DC da perturbação), mais que os 5,6 °C do `w = 900` constante.
+- **Valores lidos do gráfico.** O CSV não está na pasta do computador: copiar para `proj2cdig/dados/` para medir *a*
+  com o `proj2cdig_analise.py` e fazer a Fig. 2 do relatório.
 
 ### 5.2 Fase 3 — o firmware
 - `proj2cdig/firmware/`: todos os modos do Prj1, `wp`, e o **modo OBS** na estrutura do professor, período
@@ -280,26 +309,69 @@ Em ordem. Cada passo diz onde, o gatilho para seguir e o que sai dele. Os comand
 
 ### A. Fechar o MATLAB (sem bancada, ~15 min)
 
-| # | Passo | Gatilho / saída |
+| # | Passo | Situação / saída |
 |---|---|---|
-| A1 | Rodar o `proj2cdig_m.m` inteiro (versão com a triangular centrada e títulos nos dois painéis); `dbcont` nas pausas da seção 7 | seção 8 imprime as mesmas `OBS_*` do `config.h`; figuras (`proj2cdig_ensaio_simulado.png`, `proj2cdig_degrau_2800.png`) e `proj2cdig_matrizes.tex` em `outputs/A/` |
-| A2 | Salvar prints dos scopes do `Prj2CDig.slx` (4 rodadas) e do diagrama com o ISE no Display, em `outputs/A/` | figuras do passo 1 do roteiro para o relatório |
-| A3 | Commit (pedir ao Claude) | figuras e `.tex` no GitHub |
+| A1 | Rodar o `proj2cdig_m.m` inteiro; `dbcont` nas pausas da seção 7 | **feito** (02/12): figuras e `proj2cdig_matrizes.tex` em `outputs/A/` |
+| A2 | Salvar prints dos scopes do `Prj2CDig.slx` (4 rodadas) e do diagrama com o ISE no Display, em `outputs/A/` | **pendente** (figura do passo 1 do roteiro no relatório) |
+| A3 | Commit | **feito** (`16eb13e`, `eddf5c3`) |
 
-### B. Bancada (~4 h; levar o notebook com o logger e o MATLAB)
+### B. Bancada
 
-| # | Passo | Comando / gatilho | Saída |
+| # | Passo | Situação |
+|---|---|---|
+| B0 | Gravar o firmware | **feito** (03/12) |
+| B1 | Triangular em malha aberta (Fase 0B) | **feito** (03/12): faixa 577..1023, *a* ≈ 1,45 °C (5.1) |
+| B2 | Atualizar o `.m` com a perturbação medida | **feito** (03/12): `b 1` ±0,21 °C, ts 88 s (4.10) |
+| B3 | Degrau de conferência no OBS | pendente (opcional: pode ficar dentro do B5) |
+| B4 | Ensaio de 1 h com `b 0` | pendente |
+| B5 | Ensaio de 1 h com `b 1` (**o principal**) | pendente |
+| B6 | *Opcional*: ensaio com `b 2` | pendente |
+
+**Alerta (simulação de 03/12 com a perturbação medida).** O resíduo cresce em proporção à amplitude da perturbação, e
+um ganho acima do modelo piora:
+
+| Cenário (faixa 577..1023, u0 = 8400) | `b 1`: resíduo | `b 1`: ts | `b 0`: oscilação |
 |---|---|---|---|
-| B0 | Gravar o firmware | `robocopy ... C:\cdig\fw2`, `idf.py -p COMx flash` → `Hard resetting`; no logger, `#proj2cdig iniciado (Fase 3) ... Ts_OBS=2743 ms` | placa com o modo OBS |
-| B1 | Triangular em malha aberta (Fase 0B) | `o 9800` → ESTÁVEL (25–30 min) → `wt` 15 min → oscilação > ±0,3 °C? (senão `wp 900 123`) → `w0` | CSV `triangular_ma`; anotar *a*, faixa `wp`, u0, Ta |
-| B2 | Atualizar AMP_W (pode ser no intervalo) | `AMP_W = 4*a` na seção 0; rodar o `.m` | simulação com a perturbação real; conferir se o resíduo previsto fica < 0,3 °C |
-| B3 | Entrar no OBS e conferir um degrau | `n 45` → ESTÁVEL → `r 55` (5 min) → `r 50` | CSV `degrau_obs`; Mp ~10 %, tr ~26 s? Se Mp ≫ 20 %, parar e analisar (erro de ganho) |
-| B4 | Ensaio de 1 h com `b 0` | `--cmd "b 0" --cmd "f"`; não digitar nada; anotar o `#METRICAS` em 3000 s; Ctrl+C após `#ENSAIO2 concluido` | CSV `ensaio_obs0` (Fig. 2 do roteiro) |
-| B5 | Ensaio de 1 h com `b 1` (**o principal**) | `r 50` → ESTÁVEL → `--cmd "b 1" --cmd "f"`; anotar o `#METRICAS` | CSV `ensaio_obs1`: tr, Mp, ts, ISE do relatório |
-| B6 | *Opcional*: ensaio com `b 2` | igual ao B5 com `b 2` | CSV `ensaio_obs2` |
+| Kp do modelo, *a* sem correção (`AMP_W` 5,8) — **MATLAB, seção 5** | ±0,21 °C | 88 s | ±6,25 °C |
+| Kp do modelo, *a* corrigido para 50 °C (`AMP_W` 7,4) | ±0,25 °C | 195 s | ±8 °C |
+| Kp +9 %, sem correção | ±0,27 °C | 195 s | ±8,5 °C |
+| Kp +9 %, corrigido para 50 °C | ±0,31 °C | 195 s | ±10 °C, saturando |
 
-Se o tempo for curto, a ordem de prioridade é **B0 → B1 → B5 → B4** (o B3 pode ficar dentro do B5: os degraus de
-400 e 1200 s do ensaio são sem cooler).
+A faixa 800..1020 (*a* ≈ 1,15 °C) dá praticamente o mesmo (0,23–0,29 °C). Com `b 0`, Tp oscila ±6 a 10 °C com u
+batendo em U_MAX: é seguro (longe do TRIP de 95 °C) e mostra a amplificação.
+
+#### B2 — atualizar o `.m` (feito em 03/12)
+
+Na seção 0 do `proj2cdig_m.m`:
+
+```matlab
+AMP_W     = 5.8;    % 4*a, a = 1,45 °C medido em 03/12 (faixa 577..1023, Tp médio ~45,5 °C)
+U0_MEDIDO = 8400;   % estimado de u = 9800 -> Tp ~53,5 °C; só aparece no fprintf da seção 1
+```
+
+Rodar o `.m` e olhar o resíduo e o ts do `b 1` na seção 5. Os ganhos e as linhas `OBS_*` não mudam; não é preciso
+regravar a placa.
+
+#### B4 e B5 — ensaios de 1 h (próxima ida à bancada, ~2 h 40 min)
+
+Passo a passo completo, com a tabela do que esperar em cada instante: **`proj2cdig_instrucao.md`, Etapas 2 a 4**.
+Resumo:
+
+1. **Aquecimento** (Etapa 2, ~30 min): `--tag aquecimento --cmd "wp 800 223" --cmd "b 1" --cmd "o 8400"` → ESTÁVEL →
+   anotar u, Tp e Ta (u0 = u + 450·(Tp − 50)) → Ctrl+C. Notebook sem suspensão.
+2. **B5, `b 1`** (Etapa 3, ~65 min): `--tag ensaio_obs1 --cmd "wp 800 223" --cmd "b 1" --cmd "f"`. O `f` entra
+   sozinho no OBS (não precisa de `n 50`). Não digitar nada; anotar o `#METRICAS` em 3000 s. No fim a placa fica em
+   OBS a 45 °C: `r 50` e Ctrl+C.
+3. **Ponto de decisão**: `python proj2cdig_analise.py dados\proj2cdig_ensaio_obs1_*.csv`. Resíduo < 0,3 °C e
+   ts < 100 s → B4. Senão, me mandar o CSV antes (faixa menor ou reprojeto com o ganho corrigido).
+4. **B4, `b 0`** (Etapa 4, ~70 min): com Tp estável em 50 °C, `--tag ensaio_obs0 --cmd "wp 800 223" --cmd "b 0"
+   --cmd "f"`. Tp vai oscilar ±6 °C com u batendo em 21000: esperado e seguro.
+5. *Opcional (B6)*: igual com `--tag ensaio_obs2` e `"b 2"`.
+
+O `wp 800 223` vai em todo ensaio porque a faixa volta ao padrão (800..1020) se a placa reiniciar. O degrau de
+conferência (B3) ficou opcional dentro da Etapa 2: os degraus de 400 e 1200 s do ensaio já conferem tr e Mp.
+
+Anotar em cada ensaio: data, u0 (o u com Tp parado em 50 °C antes do `f`) e Ta.
 
 ### C. Análise (sem bancada, ~1 h)
 
@@ -396,7 +468,10 @@ bancada existirem.
 
 ## 9. Questões em aberto
 
-- [ ] Faixa do cooler e AMP_W com `wt` (B1).
+- [x] Faixa do cooler e AMP_W com `wt` (B1, 03/12): 577..1023, *a* ≈ 1,45 °C, `AMP_W` ≈ 5,8.
+- [ ] Resíduo da triangular no limite (±0,19 a 0,31 °C simulado com a perturbação medida): confirmar no B5.
+- [ ] Ganho do processo ~9 % acima do modelo? (u = 9800 → ~53,5 °C com Ta 30 °C): confirmar com o u0 do ensaio.
+- [ ] Copiar o CSV `triangular_ma` para `proj2cdig/dados/` (medir *a* direito e fazer a Fig. 2 do relatório).
 - [ ] ts medido na bancada perto do limite de 100 s (4.9): é sensível ao ruído; se passar, repetir o ensaio ou filtrar
       Tp com 5 amostras na métrica.
 - [ ] Mp com erro de ganho: se a bancada der sobrepasso bem acima de 10 %, refazer o par (ζ maior) com os dados.
@@ -408,9 +483,9 @@ bancada existirem.
 
 | Fase | Situação |
 |---|---|
-| 0 — Perturbação na bancada | parte A feita (29/11); parte B (triangular, `wt`) pendente — passo B1 |
+| 0 — Perturbação na bancada | **feita**: parte A (29/11), parte B (03/12, faixa 577..1023, *a* ≈ 1,45 °C) |
 | 1 — Modelo do professor | **feita** (02/12): seção 7 rodada, 4 combinações, ISE 3733 |
 | 2 — Projeto discreto | **feita** (02/12): MATLAB, Octave e Python conferem; figuras finais no passo A1 |
-| 3 — Firmware | pronto e compilado; gravar no passo B0 |
-| 4 — Ensaios | pendente — passos B1 a B6 |
+| 3 — Firmware | **gravado** (03/12) |
+| 4 — Ensaios | malha aberta feita (B1); ensaios de 1 h pendentes — passos B4 e B5 |
 | 5 — Análise e entregas | ferramentas prontas (`proj2cdig_analise.py`, `proj2cdig_plot.py`, `outputs/A/proj2cdig_matrizes.tex`); relatório, vídeo e apresentação pendentes — passos C a F |

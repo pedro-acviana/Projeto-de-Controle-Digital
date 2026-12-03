@@ -134,7 +134,7 @@ def simula(P, OS, OD, obs=1, t_fim=3600, ruido=0.05, ref=None, pert=None, u0=Non
 
 
 MP, TR, TS_MAX = 10.0, 25.0, 100.0
-AMP_DC, AMP_W = 5.6, 2.0
+AMP_DC, AMP_W = 5.6, 5.8
 NOME_OBS = ('desligado', 'só senoide', 'degrau + senoide')
 
 

@@ -37,14 +37,15 @@ TS_MAX = 100;       % tempo de acomodação (2 %) máximo [s]
 w0   = 0.065;       % frequência da perturbação [rad/s] (período 96,7 s)
 umax = 21000;       % = U_MAX do firmware [contagens de 16 bits]
 umin = 0;
-U0_MEDIDO = 10200;  % u que deixa Tp estável em 50 °C na bancada (anotar o do dia)
+U0_MEDIDO = 8400;   % u para Tp = 50 °C na bancada: estimado em 03/12 (u = 9800 -> ~53,5 °C, Ta 30 °C);
+                    % só aparece no fprintf da seção 1. Trocar pelo u0 do ensaio de 1 h
 
 % Perturbação W: em °C equivalentes na entrada (W constante = w °C desloca Tp em w °C em regime;
 % equivale a w/Kp contagens de u), como no .slx do professor.
 % Fase 0 (29/11/2026, malha aberta a ~50 °C): wc 900 derruba Tp 5,6 °C em regime → AMP_DC = 5,6.
 % AMP_W: amplitude da TRIANGULAR em W. Se o cooler em "wt" causa ±a °C em Tp em malha aberta,
 % AMP_W ≈ a / (0,81·|Gn(j·w0)|) (0,81 = 8/π², fundamental da triangular; a seção 2 imprime |Gn(j·w0)|).
-AMP_W  = 2;         % estimativa até medir a com "wt" na bancada  <<< substituir pela medida
+AMP_W  = 5.8;       % = 4*a, a = 1,45 °C medido com "wt" em 03/12 (faixa 577..1023, wp 800 223, Tp médio ~45,5 °C)
 AMP_DC = 5.6;       % degrau constante de W a partir de 1000 s [°C] (wc 900, Fase 0)
 RUIDO  = 0.05;      % desvio-padrão do ruído de Tp [°C] (Fase 0: 0,06; 0,075 com o cooler girando)
 
