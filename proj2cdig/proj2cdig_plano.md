@@ -352,33 +352,24 @@ U0_MEDIDO = 8400;   % estimado de u = 9800 -> Tp ~53,5 °C; só aparece no fprin
 Rodar o `.m` e olhar o resíduo e o ts do `b 1` na seção 5. Os ganhos e as linhas `OBS_*` não mudam; não é preciso
 regravar a placa.
 
-#### B4 e B5 — ensaios de 1 h (próxima ida à bancada, ~2,5 h)
+#### B4 e B5 — ensaios de 1 h (próxima ida à bancada, ~2 h 40 min)
 
-O `wp` volta ao padrão (800..1020) quando a placa reinicia: **mandar `wp 800 223` em todo ensaio**. Começar pelo
-`b 1`, que é o principal.
+Passo a passo completo, com a tabela do que esperar em cada instante: **`proj2cdig_instrucao.md`, Etapas 2 a 4**.
+Resumo:
 
-1. Levar Tp para perto de 50 °C (PowerShell comum, pasta `proj2cdig`):
-   ```
-   python proj2cdig_logger.py COMx --tag degrau_obs --cmd "o 8400"
-   ```
-   Esperar o ESTÁVEL (25–30 min). Se parar longe de 50 °C: `o <8400 + 450·(50 − Tp)>` uma vez e esperar de novo.
-2. *Opcional (B3)*: `n 45` → ESTÁVEL (5–10 min) → `r 55` (5 min) → `r 50` → ESTÁVEL → Ctrl+C. Se o Mp passar
-   de ~20 %, parar e me mandar o CSV (erro de ganho).
-   Sem o B3: `n 50` → ESTÁVEL → Ctrl+C.
-3. **B5**, com a placa em OBS e estável em 50 °C:
-   ```
-   python proj2cdig_logger.py COMx --tag ensaio_obs1 --cmd "wp 800 223" --cmd "b 1" --cmd "f"
-   ```
-   Não digitar nada por 1 h. Em 3000 s, anotar a linha `#METRICAS ... tr= Mp= ts= | ISE=`. Ctrl+C depois de
-   `#ENSAIO2 concluido`.
-4. **Ponto de decisão.** Se o resíduo da triangular passar de 0,3 °C ou o ts de 100 s: me mandar o CSV antes do B4.
-   Saídas possíveis: faixa menor (e medir de novo a malha aberta dessa faixa, 15 min de `wt`) ou reprojeto com o ganho
-   corrigido pelos dados.
-5. **B4**: `r 50` → ESTÁVEL (~10 min) e:
-   ```
-   python proj2cdig_logger.py COMx --tag ensaio_obs0 --cmd "wp 800 223" --cmd "b 0" --cmd "f"
-   ```
-6. *Opcional (B6)*: igual ao B5 com `--tag ensaio_obs2` e `"b 2"`.
+1. **Aquecimento** (Etapa 2, ~30 min): `--tag aquecimento --cmd "wp 800 223" --cmd "b 1" --cmd "o 8400"` → ESTÁVEL →
+   anotar u, Tp e Ta (u0 = u + 450·(Tp − 50)) → Ctrl+C. Notebook sem suspensão.
+2. **B5, `b 1`** (Etapa 3, ~65 min): `--tag ensaio_obs1 --cmd "wp 800 223" --cmd "b 1" --cmd "f"`. O `f` entra
+   sozinho no OBS (não precisa de `n 50`). Não digitar nada; anotar o `#METRICAS` em 3000 s. No fim a placa fica em
+   OBS a 45 °C: `r 50` e Ctrl+C.
+3. **Ponto de decisão**: `python proj2cdig_analise.py dados\proj2cdig_ensaio_obs1_*.csv`. Resíduo < 0,3 °C e
+   ts < 100 s → B4. Senão, me mandar o CSV antes (faixa menor ou reprojeto com o ganho corrigido).
+4. **B4, `b 0`** (Etapa 4, ~70 min): com Tp estável em 50 °C, `--tag ensaio_obs0 --cmd "wp 800 223" --cmd "b 0"
+   --cmd "f"`. Tp vai oscilar ±6 °C com u batendo em 21000: esperado e seguro.
+5. *Opcional (B6)*: igual com `--tag ensaio_obs2` e `"b 2"`.
+
+O `wp 800 223` vai em todo ensaio porque a faixa volta ao padrão (800..1020) se a placa reiniciar. O degrau de
+conferência (B3) ficou opcional dentro da Etapa 2: os degraus de 400 e 1200 s do ensaio já conferem tr e Mp.
 
 Anotar em cada ensaio: data, u0 (o u com Tp parado em 50 °C antes do `f`) e Ta.
 
