@@ -4,7 +4,7 @@ Comandos, na ordem, com o gatilho para passar ao próximo. Mesmo formato do `ins
 O porquê de cada coisa está no `proj2cdig_plano.md`.
 
 Tempo total: **~4 h** (Etapa 1 ≈ 50 min, feita; Etapa 2 ≈ 30 min; Etapas 3 e 4 ≈ 70 min cada), mais 70 min se fizer a
-Etapa 4b opcional. **Ordem: 2 → 3 (`b 1`, o principal) → 4 (`b 0`)**.
+Etapa 4b opcional. **Ordem: 2 → 2b (teste de resíduo, ~1 h) → 3 (`b 1`, o principal) → 4 (`b 0`)**.
 
 Observador (comando `b`, aparece na coluna `obs` do CSV): **`b 0`** sem compensação, **`b 1`** só senoide
 (**padrão ao ligar a placa**, o do roteiro), **`b 2`** degrau + senoide (extra, seção 4.8 do plano).
@@ -56,8 +56,10 @@ python proj2cdig_logger.py COMx --tag NOME --cmd "COMANDO" [--cmd "OUTRO"]
 
 ## Etapa 1 — Triangular do cooler em malha aberta (Fase 0, parte B, ~50 min) — FEITA em 03/12
 
-> Resultado: faixa **577..1023 (`wp 800 223`)**, *a* ≈ 1,45 °C (2,9 °C pico a pico), u0 para 50 °C ≈ 8400.
-> Detalhes e o alerta sobre o resíduo na seção 5.1 e no passo B2 do plano.
+> Resultado (CSV `proj2cdig_triangular_ma_2026-12-03_01-54-19`): faixa **577..1023 (`wp 800 223`)**, fundamental de Tp
+> **±1,63 °C** (`AMP_W` ≈ 6,5), u0 para 50 °C ≈ 8000–8400. **A perturbação não é triangular**: 2ª, 3ª e 4ª harmônicas de
+> Tp com 15, 14 e 8 % da fundamental (cooler não linear). Previsão para o `b 1`: resíduo de **±1,0 °C** → **fazer a
+> Etapa 2b antes dos ensaios de 1 h**. Detalhes na seção 5.1 do plano.
 
 Objetivo: confirmar a faixa 800..1020 e medir a amplitude *a* que a triangular causa em Tp (vira `AMP_W` no MATLAB).
 
@@ -107,6 +109,37 @@ todo comando de ensaio.
 → ESTÁVEL. Esperado: sobe passando ~1 °C de 55, tr ≈ 26 s. **Se o Mp passar de ~20 %** ou oscilar várias vezes, parar
 e me mandar o CSV (erro de ganho do modelo). Os degraus de 400 e 1200 s do ensaio já fazem essa conferência, por isso
 é opcional.
+
+---
+
+## Etapa 2b — Teste de resíduo em malha fechada (~65 min) — FAZER ANTES DAS ETAPAS 3 E 4
+
+Objetivo: confirmar (ou não) a previsão de ±1,0 °C de resíduo com o `b 1`, feita a partir das harmônicas medidas em
+malha aberta. Firmware atual, nada a mudar. Se o resíduo der ≤ 0,3 °C, seguir direto para as Etapas 3 e 4; se
+confirmar, mudar a perturbação ou o observador antes (seção 5.1 do plano).
+
+```
+python proj2cdig_logger.py COMx --tag teste_residuo --cmd "wp 800 223" --cmd "o 8400"
+```
+
+Tudo no mesmo terminal (comandos digitados + Enter):
+
+| Passo | Comando | Duração / gatilho | O que olhar |
+|---|---|---|---|
+| 2b.1 | (já enviados) | **ESTÁVEL** (25–30 min; pular se a placa já estiver quente) | `#COOLER ... 577..1023` |
+| 2b.2 | `n 50` | **ESTÁVEL** (5–10 min) | `#ESTADO modo=OBS ... obs=1(so senoide)` |
+| 2b.3 | `wt` | **20 min** (~12 períodos) | o canal I compensa a queda média (~8 °C) em alguns minutos; depois, quanto Tp oscila em torno de 50 °C. Previsão: ±1,0 °C, sem a fundamental (forma "de dois picos" por período, 2ª e 3ª harmônicas) |
+| 2b.4 | `b 0` | **8 min** (~5 períodos) | Tp oscila muito (previsão ±6 a 8 °C, fundamental). Se passar de 65 °C ou u ficar preso em 0/21000 o tempo todo: `b 1` antes dos 8 min |
+| 2b.5 | `b 1` e `w0` | ~2 min | volta a 50 °C |
+| 2b.6 | *opcional*: `wp 850 100` e `wt` | +15 min, com `b 1` | resíduo com uma perturbação menor (750..950), direto em malha fechada; depois `w0` |
+| 2b.7 | Ctrl+C | — | subir o CSV `dados\proj2cdig_teste_residuo_*.csv` |
+
+| Medida (eu faço com o CSV) | Previsão | Leitura |
+|---|---|---|
+| Resíduo total com `b 1` | ±1,0 °C | ≈ previsão → problema confirmado; ≤ 0,3 °C → seguir para as Etapas 3 e 4 sem mudanças |
+| Fundamental com `b 1` | ≈ 0 | o observador faz o que deve |
+| 2ª e 3ª harmônicas com `b 1` | ~0,5 e ~0,45 °C | as harmônicas é que estouram o limite |
+| Fundamental com `b 0` | ~7,7 °C (4,7 × 1,63) | confirma a amplificação sem observador |
 
 ---
 

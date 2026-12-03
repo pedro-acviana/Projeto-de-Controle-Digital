@@ -269,8 +269,35 @@ malha aberta, u = 10200, Ta ≈ 30 °C, cada nível até ESTÁVEL, `w0` entre el
 - Com u = 9800, Tp ia para ~53,5–54 °C → **u0 para 50 °C ≈ 8200–8400** (Ta 30 °C). Sugere ganho do processo ~9 %
   acima do modelo (0,0024 contra 0,0022 °C/cont.) — estimativa grosseira, confirmar no ensaio de 1 h.
 - A média de Tp caiu ~8 °C com a triangular (DC da perturbação), mais que os 5,6 °C do `w = 900` constante.
-- **Valores lidos do gráfico.** O CSV não está na pasta do computador: copiar para `proj2cdig/dados/` para medir *a*
-  com o `proj2cdig_analise.py` e fazer a Fig. 2 do relatório.
+- **Análise do CSV** (`dados/proj2cdig_triangular_ma_2026-12-03_01-54-19.csv`, subido em 03/12, 11 h): na faixa
+  577..1023, a **fundamental de Tp é ±1,63 °C** → `AMP_W` = 1,63/(0,81·0,309) ≈ **6,5** (o "2,9 pico a pico" foi lido
+  do gráfico filtrado, que corta ~15 % da onda). Ta 29,9 °C.
+- **A perturbação real não é triangular**: harmônicas de Tp em malha aberta (°C):
+
+  | Faixa | 1ª | 2ª | 3ª | 4ª |
+  |---|---|---|---|---|
+  | 800..1020 | 1,25 | 0,37 | 0,14 | 0,02 |
+  | 777..1023 | 1,30 | 0,40 | 0,17 | 0,05 |
+  | 677..1023 | 1,38 | 0,36 | 0,22 | 0,12 |
+  | **577..1023** | **1,63** | **0,25** | **0,22** | **0,13** |
+  | (triangular ideal) | 1 | 0 | 0,04 | 0 |
+
+  Causa: o cooler é muito não linear (quase nada abaixo de ~800, salto entre 900 e 1000).
+- **Previsão de resíduo com essas harmônicas** (harmônicas medidas × resposta em frequência da malha fechada): a
+  fundamental é zerada, mas a malha **amplifica ~2× as harmônicas de 2ω0 a 4ω0** (acima da banda, ~0,07 rad/s, que o
+  Mp = 10 % e o tr = 25 s fixam). Resíduo previsto: **`b 1` ±1,0 °C** (limite 0,3), `b 0` ±7,8 °C.
+
+  | Tentativa no controle | Resíduo previsto |
+  |---|---|
+  | atual (fator 14) | ±1,03 °C |
+  | fator 6 | ±0,84 °C |
+  | oscilador do observador mais lento (polo em 0,9; σ(u) 4× menor) | ±0,78 °C |
+  | geradores extras em 2ω0 e 3ω0 | pior: ±1,1 a 2,3 °C (empurram a amplificação para as harmônicas seguintes) |
+  | piso: harmônicas sem amplificar nem atenuar | ±0,61 °C |
+
+  Mexendo só no controle não se chega a 0,3 °C. Opções: (1) linearizar o cooler no firmware (curva estática invertida)
+  + oscilador mais lento; (2) perturbação menor; (3) manter e explicar no relatório.
+- **Antes de decidir: teste de resíduo em malha fechada** (instrução, Etapa 2b, ~1 h, firmware atual).
 
 ### 5.2 Fase 3 — o firmware
 - `proj2cdig/firmware/`: todos os modos do Prj1, `wp`, e o **modo OBS** na estrutura do professor, período
@@ -321,13 +348,14 @@ Em ordem. Cada passo diz onde, o gatilho para seguir e o que sai dele. Os comand
 |---|---|---|
 | B0 | Gravar o firmware | **feito** (03/12) |
 | B1 | Triangular em malha aberta (Fase 0B) | **feito** (03/12): faixa 577..1023, *a* ≈ 1,45 °C (5.1) |
-| B2 | Atualizar o `.m` com a perturbação medida | **feito** (03/12): `b 1` ±0,21 °C, ts 88 s (4.10) |
+| B2 | Atualizar o `.m` com a perturbação medida | **feito** (03/12): `b 1` ±0,21 °C com triangular ideal (4.10); com as harmônicas reais do CSV a previsão sobe para ±1,0 °C (5.1) |
+| **B2b** | **Teste de resíduo em malha fechada** (instrução, Etapa 2b) | **próximo** (~1 h de bancada): confirma ou não os ±1,0 °C antes dos ensaios de 1 h |
 | B3 | Degrau de conferência no OBS | pendente (opcional: pode ficar dentro do B5) |
 | B4 | Ensaio de 1 h com `b 0` | pendente |
 | B5 | Ensaio de 1 h com `b 1` (**o principal**) | pendente |
 | B6 | *Opcional*: ensaio com `b 2` | pendente |
 
-**Alerta (simulação de 03/12 com a perturbação medida).** O resíduo cresce em proporção à amplitude da perturbação, e
+**Alerta (simulação de 03/12 com a perturbação medida, ainda como triangular ideal — ver 5.1: com as harmônicas reais a previsão é ±1,0 °C).** O resíduo cresce em proporção à amplitude da perturbação, e
 um ganho acima do modelo piora:
 
 | Cenário (faixa 577..1023, u0 = 8400) | `b 1`: resíduo | `b 1`: ts | `b 0`: oscilação |
@@ -352,7 +380,7 @@ U0_MEDIDO = 8400;   % estimado de u = 9800 -> Tp ~53,5 °C; só aparece no fprin
 Rodar o `.m` e olhar o resíduo e o ts do `b 1` na seção 5. Os ganhos e as linhas `OBS_*` não mudam; não é preciso
 regravar a placa.
 
-#### B4 e B5 — ensaios de 1 h (próxima ida à bancada, ~2 h 40 min)
+#### B4 e B5 — ensaios de 1 h (depois do B2b, ~2 h 40 min)
 
 Passo a passo completo, com a tabela do que esperar em cada instante: **`proj2cdig_instrucao.md`, Etapas 2 a 4**.
 Resumo:
@@ -469,9 +497,10 @@ bancada existirem.
 ## 9. Questões em aberto
 
 - [x] Faixa do cooler e AMP_W com `wt` (B1, 03/12): 577..1023, *a* ≈ 1,45 °C, `AMP_W` ≈ 5,8.
-- [ ] Resíduo da triangular no limite (±0,19 a 0,31 °C simulado com a perturbação medida): confirmar no B5.
+- [ ] **Resíduo previsto de ±1,0 °C com as harmônicas reais do cooler** (5.1): confirmar com o teste de resíduo (B2b) e
+      decidir entre linearizar o cooler, reduzir a perturbação ou explicar no relatório.
 - [ ] Ganho do processo ~9 % acima do modelo? (u = 9800 → ~53,5 °C com Ta 30 °C): confirmar com o u0 do ensaio.
-- [ ] Copiar o CSV `triangular_ma` para `proj2cdig/dados/` (medir *a* direito e fazer a Fig. 2 do relatório).
+- [x] CSV `triangular_ma` no repositório (03/12): `AMP_W` pela fundamental ≈ 6,5.
 - [ ] ts medido na bancada perto do limite de 100 s (4.9): é sensível ao ruído; se passar, repetir o ensaio ou filtrar
       Tp com 5 amostras na métrica.
 - [ ] Mp com erro de ganho: se a bancada der sobrepasso bem acima de 10 %, refazer o par (ζ maior) com os dados.
