@@ -1,0 +1,16 @@
+11:31:08 #COOLER senoide/triangular 577..1023 (off 800, amp 223), constante do ensaio 900
+11:31:08 #ESTADO modo=IDLE ref=50.00 K=1854.8462 z0=0.92680 aw=1 obs=1(so senoide) prbs=[10200 2100 60 2000] wmode=0 ens=0 wp=[800 223 900]
+11:31:08 #ESTADO modo=OPEN ref=50.00 K=1854.8462 z0=0.92680 aw=1 obs=1(so senoide) prbs=[10200 2100 60 2000] wmode=0 ens=0 wp=[800 223 900]
+11:35:31 [descartada] D,1689.589,263,OPEN,8400,0,48.16
+11:35:31 0,30.334,nan,1,nan,0
+11:36:54 [descartada] D,1772.589,346,OPEN,8400,0,48.90
+11:36:54 0,30.354,nan,1,nan,0
+11:52:36 #ESTADO modo=OBS ref=50.00 K=1854.8462 z0=0.92680 aw=1 obs=1(so senoide) prbs=[10200 2100 60 2000] wmode=0 ens=0 wp=[800 223 900]
+12:08:37 #ESTADO modo=OBS ref=50.00 K=1854.8462 z0=0.92680 aw=1 obs=1(so senoide) prbs=[10200 2100 60 2000] wmode=3 ens=0 wp=[800 223 900]
+12:33:22 #ESTADO modo=OBS ref=50.00 K=1854.8462 z0=0.92680 aw=1 obs=0(desligado) prbs=[10200 2100 60 2000] wmode=3 ens=0 wp=[800 223 900]
+12:47:36 #COOLER senoide/triangular 750..950 (off 850, amp 100), constante do ensaio 900
+12:47:36 #ESTADO modo=OBS ref=50.00 K=1854.8462 z0=0.92680 aw=1 obs=0(desligado) prbs=[10200 2100 60 2000] wmode=3 ens=0 wp=[850 100 900]
+12:47:46 #ESTADO modo=OBS ref=50.00 K=1854.8462 z0=0.92680 aw=1 obs=0(desligado) prbs=[10200 2100 60 2000] wmode=3 ens=0 wp=[850 100 900]
+13:07:48 #ESTADO modo=OBS ref=50.00 K=1854.8462 z0=0.92680 aw=1 obs=1(so senoide) prbs=[10200 2100 60 2000] wmode=3 ens=0 wp=[850 100 900]
+13:08:02 #ESTADO modo=OBS ref=50.00 K=1854.8462 z0=0.92680 aw=1 obs=1(so senoide) prbs=[10200 2100 60 2000] wmode=0 ens=0 wp=[850 100 900]
+13:08:12 #ESTADO modo=IDLE ref=50.00 K=1854.8462 z0=0.92680 aw=1 obs=1(so senoide) prbs=[10200 2100 60 2000] wmode=0 ens=0 wp=[850 100 900]
