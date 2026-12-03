@@ -22,6 +22,12 @@ proj2cdig/Prj2CDig*.slx
 *.fls
 *.fdb_latexmk
 *.synctex.gz
+# saídas da compilação dos relatórios (VS Code / LaTeX Workshop)
+relatorios/*/*.log
+relatorios/*/*.pdf
+relatorios/*/*.toc
+relatorios/*/*.lof
+relatorios/*/*.lot
 *.out
 .vscode/
 
