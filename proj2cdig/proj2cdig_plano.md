@@ -326,7 +326,16 @@ malha aberta, u = 10200, Ta ≈ 30 °C, cada nível até ESTÁVEL, `w0` entre el
   | **fator 14 + oscilador em 0,9 (adotado)** | **±0,23 °C** |
 
   Com `b 0` a malha leva os ±0,39 °C de malha aberta a ±1,9 °C: continua mostrando a necessidade do observador.
-- Confirmar com o **teste de confirmação** (instrução, Etapa 2c, ~1 h, firmware novo) antes dos ensaios de 1 h.
+- **Teste de confirmação (03/12, 16h29–17h15; `dados/proj2cdig_teste_confirmacao_2026-12-03_16-29-04.csv`)** —
+  firmware com faixa 750..950 e fator 14 + oscilador em 0,9:
+
+  | Trecho | Medido | Previsto |
+  |---|---|---|
+  | `b 1` | **±0,09 °C** periódico (fundamental 0,003 °C; 2ª/3ª/4ª 0,030/0,061/0,007 °C); pico a pico/2 ±0,16 a ±0,24 °C com ruído | ±0,23 °C |
+  | `b 0` | ±1,7 °C (fundamental 1,66 °C, 4,4× a malha aberta) | ±1,9 °C |
+
+  A previsão foi conservadora (harmônicas medidas menores que as do teste de resíduo). Próximo: observador do
+  professor puro (fator 6, oscilador em 0,49) na mesma faixa (instrução, Etapa 2d; previsão ±0,29 °C), para comparar.
 
 ### 5.2 Fase 3 — o firmware
 - `proj2cdig/firmware/`: todos os modos do Prj1, `wp`, e o **modo OBS** na estrutura do professor, período
