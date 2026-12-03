@@ -37,20 +37,27 @@ TS_MAX = 100;       % tempo de acomodação (2 %) máximo [s]
 w0   = 0.065;       % frequência da perturbação [rad/s] (período 96,7 s)
 umax = 21000;       % = U_MAX do firmware [contagens de 16 bits]
 umin = 0;
-U0_MEDIDO = 8400;   % u para Tp = 50 °C na bancada: estimado em 03/12 (u = 9800 -> ~53,5 °C, Ta 30 °C);
-                    % só aparece no fprintf da seção 1. Trocar pelo u0 do ensaio de 1 h
+U0_MEDIDO = 8000;   % u com Tp parado em 50 °C no modo OBS (teste de resíduo, 03/12, Ta 30,5 °C);
+                    % só aparece no fprintf da seção 1
 
 % Perturbação W: em °C equivalentes na entrada (W constante = w °C desloca Tp em w °C em regime;
 % equivale a w/Kp contagens de u), como no .slx do professor.
 % Fase 0 (29/11/2026, malha aberta a ~50 °C): wc 900 derruba Tp 5,6 °C em regime → AMP_DC = 5,6.
 % AMP_W: amplitude da TRIANGULAR em W. Se o cooler em "wt" causa ±a °C em Tp em malha aberta,
 % AMP_W ≈ a / (0,81·|Gn(j·w0)|) (0,81 = 8/π², fundamental da triangular; a seção 2 imprime |Gn(j·w0)|).
-AMP_W  = 5.8;       % = 4*a, a = 1,45 °C medido com "wt" em 03/12 (faixa 577..1023, wp 800 223, Tp médio ~45,5 °C)
+AMP_W  = 1.55;      % faixa 750..950 (wp 850 100, padrão do firmware desde 03/12): fundamental de Tp de
+                    % ±0,39 °C em malha aberta (deduzida do teste de resíduo com b 0, onde a malha amplifica 4,7×).
+                    % A faixa 577..1023 (AMP_W 6,5) foi descartada: o cooler não é linear nela e as harmônicas
+                    % (2ª a 4ª, ~15 %) deixavam ±1,0 °C de resíduo (medido). Ver proj2cdig_harmonicas.py.
 AMP_DC = 5.6;       % degrau constante de W a partir de 1000 s [°C] (wc 900, Fase 0)
 RUIDO  = 0.05;      % desvio-padrão do ruído de Tp [°C] (Fase 0: 0,06; 0,075 com o cooler girando)
 
 OBS_FATOR   = 14;          % polos do observador = OBS_FATOR × polos-base (seção 4). Professor: 6;
                            % 14 saiu da tabela de compromisso da seção 6 (plano, 4.9)
+OBS_R_OSC   = 0.9;         % módulo do par do OSCILADOR do observador, em z = r·e^(±j·w0·Ts) (seção 4).
+                           % [] = regra do professor (fator × par do controlador, |z| ≈ 0,19). Com 0,9 o
+                           % gerador converge em ~26 s, amplifica menos as harmônicas do cooler (2ω0..4ω0)
+                           % e passa 4× menos ruído a u (plano, 5.1)
 OBS_FATORES = [6 10 14 18];   % fatores comparados na tabela da seção 6
 SALVAR_FIG  = true;        % grava as figuras em DIR_OUT
 DIR_OUT     = 'outputs/A'; % figuras e .tex gerados por este script
@@ -136,14 +143,15 @@ fprintf('Degrau de referência de 10 °C: salto imediato de u = Nb·10 = %.0f co
 % Só senoide (o do roteiro, comando b 1): estado [x1 x2 x3 x4 | s1 s2], d = s1, gerador na forma do
 % professor: s1(k+1) = 2cos(w0·Ts)·s1 − s2,  s2(k+1) = s1.
 % Degrau + senoide (extra, comando b 2): estado [x1 x2 x3 x4 | s0 s1 s2], d = s0 + s1, s0(k+1) = s0.
-% Polos (como no professor): OBS_FATOR × [−1/Tp2, −1/Tz, −1/Tp1, par do controlador, −|Re(par)|]
-% (+ −1,5/Tp1 para o modo constante), mapeados por e^(s·Ts).
+% Polos: OBS_FATOR × [−1/Tp2, −1/Tz, −1/Tp1, −|Re(par)|] (+ −1,5/Tp1 para o modo constante), mapeados por
+% e^(s·Ts), e o par do oscilador em OBS_R_OSC·e^(±j·w0·Ts). (Regra do professor, OBS_R_OSC = []: o par do
+% oscilador também é OBS_FATOR × o par do controlador.)
 % Compensação: u = v − d̂(k). Aqui o atraso está na saída, então u(k) e d(k) entram juntos no modelo.
 % A entrada conhecida do observador é o u APLICADO (saturado) — o .slx do professor usa o u antes da
 % saturação; no firmware e na seção 5 usamos o aplicado, que não erra durante a saturação.
-[Aos, Bos, Cos, Ls, Dps, pos] = projeta_observador(Ad, Bd, Cd, Ts, w0, OBS_FATOR, Tp1, Tp2, Tz, sp, false);
-[AoD, BoD, CoD, LD, DpD, poD] = projeta_observador(Ad, Bd, Cd, Ts, w0, OBS_FATOR, Tp1, Tp2, Tz, sp, true);
-fprintf('\n=== Observadores (%g× os polos-base) ===\n', OBS_FATOR);
+[Aos, Bos, Cos, Ls, Dps, pos] = projeta_observador(Ad, Bd, Cd, Ts, w0, OBS_FATOR, Tp1, Tp2, Tz, sp, false, OBS_R_OSC);
+[AoD, BoD, CoD, LD, DpD, poD] = projeta_observador(Ad, Bd, Cd, Ts, w0, OBS_FATOR, Tp1, Tp2, Tz, sp, true, OBS_R_OSC);
+fprintf('\n=== Observadores (%g× os polos-base; oscilador com |z| = %s) ===\n', OBS_FATOR, num2str(OBS_R_OSC));
 fprintf('Só senoide: posto da observabilidade %d de 6; |polos| %s\n', rank(obsv(Aos, Cos)), ...
         mat2str(sort(abs(eig(Aos - Ls*Cos))).', 4));
 fprintf('  L = [%s]''\n', sprintf(' %.5g', Ls));
@@ -226,7 +234,7 @@ fprintf('\nCompromisso do observador só senoide (b 1):\n');
 fprintf('  fator |  tr    Mp     ts  |  ISE  | triang. | σ(u) ruído | Mp Kp+20%% | Mp Kp−20%%\n');
 for f = OBS_FATORES
     Df = D;
-    [Df.Aos, Df.Bos, Df.Cos, Df.Ls, Df.Dps] = projeta_observador(Ad, Bd, Cd, Ts, w0, f, Tp1, Tp2, Tz, sp, false);
+    [Df.Aos, Df.Bos, Df.Cos, Df.Ls, Df.Dps] = projeta_observador(Ad, Bd, Cd, Ts, w0, f, Tp1, Tp2, Tz, sp, false, OBS_R_OSC);
     m = metricas_ensaio(sim_obs(Df, 1, refq, pert, ruido, T_FIM, 1), PO, Ts, umin, umax);
     Lr = sim_obs(Df, 1, @(t) PO, @(t) 0, ruido, 1500, 1);  jr = Lr(:,1) >= 500;
     mp = zeros(1, 2);  ganhos = [1.2 0.8];
@@ -308,7 +316,7 @@ lstc = @(v) juntar(arrayfun(@(p) cplx_tex(p, CASAS, VIRGULA), v(:).', 'UniformOu
 eq  = @(x) {'\begin{equation}'; x; '\end{equation}'};
 Tx = [
  {'% Gerado pelo proj2cdig_m.m (seção 9). Não editar à mão: mudou o projeto, rode o .m de novo.'
-  ['% T_s = T_d/2 = ' num2str(Ts) ' s; observador com polos ' num2str(OBS_FATOR) 'x os polos-base.']
+  ['% T_s = T_d/2 = ' num2str(Ts) ' s; observador com polos ' num2str(OBS_FATOR) 'x os polos-base, oscilador com |z| = ' num2str(OBS_R_OSC) '.']
   ''
   '% ---- Processo discreto (Euler na forma modal, atraso de 2 amostras na saída) ----'}
  eq('x(k+1) = A\,x(k) + B\,\big[u(k) + d(k)\big], \qquad y(k) = C\,x(k)')
@@ -389,7 +397,7 @@ fora = find(abs(yn - 1) > 0.02, 1, 'last');
 if isempty(fora), ts = 0; elseif fora >= numel(t), ts = NaN; else, ts = t(fora + 1) - t(1); end
 end
 
-function [Ao, Bo, Co, L, Dp, po] = projeta_observador(A, B, C, Ts, w0, fator, Tp1, Tp2, Tz, sp, degrau)
+function [Ao, Bo, Co, L, Dp, po] = projeta_observador(A, B, C, Ts, w0, fator, Tp1, Tp2, Tz, sp, degrau, r_osc)
 Phs = [2*cos(w0*Ts) -1; 1 0];
 if degrau
     Phg = blkdiag(1, Phs);  Cg = [1 1 0];  extra = -1.5/Tp1;
@@ -400,7 +408,11 @@ ng = size(Phg, 1);
 Ao = [A B*Cg; zeros(ng, 4) Phg];
 Bo = [B; zeros(ng, 1)];
 Co = [C zeros(1, ng)];
-po = exp(fator*[-1/Tp2, -1/Tz, -1/Tp1, sp, conj(sp), -abs(real(sp)), extra]*Ts);
+if nargin < 12 || isempty(r_osc)
+    po = exp(fator*[-1/Tp2, -1/Tz, -1/Tp1, sp, conj(sp), -abs(real(sp)), extra]*Ts);   % regra do professor
+else
+    po = [exp(fator*[-1/Tp2, -1/Tz, -1/Tp1, -abs(real(sp)), extra]*Ts), r_osc*exp(1j*w0*Ts*[1 -1])];
+end
 L  = real(acker(Ao', Co', po))';
 Dp = [zeros(1, 4) Cg];                    % d̂(k) = Dp·ξ̂(k)
 end

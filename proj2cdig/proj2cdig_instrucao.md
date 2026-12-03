@@ -3,8 +3,12 @@
 Comandos, na ordem, com o gatilho para passar ao próximo. Mesmo formato do `instrução.md` da raiz (Prj1).
 O porquê de cada coisa está no `proj2cdig_plano.md`.
 
-Tempo total: **~4 h** (Etapa 1 ≈ 50 min, feita; Etapa 2 ≈ 30 min; Etapas 3 e 4 ≈ 70 min cada), mais 70 min se fizer a
-Etapa 4b opcional. **Ordem: 2 → 2b (teste de resíduo, ~1 h) → 3 (`b 1`, o principal) → 4 (`b 0`)**.
+Situação (03/12): Etapas 0, 1 e 2b **feitas**. O teste de resíduo (2b) mostrou que a faixa 577..1023 deixa ±1,0 °C
+com o observador; o projeto mudou (faixa **750..950** como padrão e observador com o oscilador mais lento) e a placa
+precisa ser **regravada**.
+
+**Ordem daqui para frente: 0 (regravar) → 2 (aquecimento) → 2c (teste de confirmação, ~1 h) → 3 (`b 1`, o principal) →
+4 (`b 0`)**. Tempo: ~15 min + 30 min + 65 min + 2 × 70 min.
 
 Observador (comando `b`, aparece na coluna `obs` do CSV): **`b 0`** sem compensação, **`b 1`** só senoide
 (**padrão ao ligar a placa**, o do roteiro), **`b 2`** degrau + senoide (extra, seção 4.8 do plano).
@@ -49,7 +53,8 @@ python proj2cdig_logger.py COMx --tag NOME --cmd "COMANDO" [--cmd "OUTRO"]
    ```
    "Failed to connect" → segure **BOOT** enquanto a gravação começa.
 3. **Gatilho**: `Hard resetting via RTS pin...`. Feche o terminal do ESP-IDF.
-4. Ao abrir o logger (Etapa 1) deve aparecer `#proj2cdig iniciado (Fase 3). ... Ts_OBS=2743 ms ... cooler 800..1020 cte 900`
+4. Ao abrir o logger deve aparecer `#proj2cdig iniciado (Fase 3). ... Ts_OBS=2743 ms ... cooler 750..950 cte 900`
+   (firmware de 03/12, tarde: faixa 750..950 e o observador novo). Se aparecer `cooler 800..1020`, a gravação é a antiga
    e, no `h`, as linhas `n`, `b <0|1|2>` e `f` (com "triangular" e "imprime tr, Mp, ts ... e ISE").
 
 ---
@@ -58,8 +63,8 @@ python proj2cdig_logger.py COMx --tag NOME --cmd "COMANDO" [--cmd "OUTRO"]
 
 > Resultado (CSV `proj2cdig_triangular_ma_2026-12-03_01-54-19`): faixa **577..1023 (`wp 800 223`)**, fundamental de Tp
 > **±1,63 °C** (`AMP_W` ≈ 6,5), u0 para 50 °C ≈ 8000–8400. **A perturbação não é triangular**: 2ª, 3ª e 4ª harmônicas de
-> Tp com 15, 14 e 8 % da fundamental (cooler não linear). Previsão para o `b 1`: resíduo de **±1,0 °C** → **fazer a
-> Etapa 2b antes dos ensaios de 1 h**. Detalhes na seção 5.1 do plano.
+> Tp com 15, 14 e 8 % da fundamental (cooler não linear). O teste de resíduo (Etapa 2b) confirmou ±1,0 °C com o
+> `b 1` nessa faixa; por isso a **faixa padrão passou a ser 750..950** (firmware regravado). Detalhes na seção 5.1 do plano.
 
 Objetivo: confirmar a faixa 800..1020 e medir a amplitude *a* que a triangular causa em Tp (vira `AMP_W` no MATLAB).
 
@@ -91,19 +96,18 @@ Depois (sem bancada):
 bancada (ventilador, ar-condicionado, janela); `idf.py monitor` fechado. PowerShell comum na pasta `proj2cdig`.
 
 ```
-python proj2cdig_logger.py COMx --tag aquecimento --cmd "wp 800 223" --cmd "b 1" --cmd "o 8400"
+python proj2cdig_logger.py COMx --tag aquecimento --cmd "b 1" --cmd "o 8000"
 ```
 
 | Passo | Comando | Gatilho / o que olhar |
 |---|---|---|
-| 2.1 | (já enviados) | `#COOLER senoide/triangular 577..1023 ...` confirma a faixa |
-| 2.2 | — | **ESTÁVEL** (25–30 min). Se Tp parar longe de 50 °C: `o <8400 + 450·(50 − Tp)>` **uma vez** (ex.: Tp 52 → `o 7500`) e esperar o ESTÁVEL de novo |
+| 2.1 | (já enviados) | a linha `#ESTADO ... wp=[850 100 900]` confirma a faixa 750..950 (firmware novo) |
+| 2.2 | — | **ESTÁVEL** (25–30 min). Se Tp parar longe de 50 °C: `o <8000 + 450·(50 − Tp)>` **uma vez** (ex.: Tp 52 → `o 7100`) e esperar o ESTÁVEL de novo |
 | 2.3 | — | **Anotar** u, Tp parado e Ta. u0 do dia = u + 450·(Tp − 50) |
 | 2.4 | Ctrl+C | a placa continua aquecendo; seguir para a Etapa 3 |
 
-Por que dá para fechar o logger: reabrir o logger **não reinicia** a placa, e o `wp` continua valendo. Ele só volta ao
-padrão (800..1020) se a placa reiniciar (USB desconectado, botão EN, nova gravação) — por isso o `wp 800 223` vai em
-todo comando de ensaio.
+Por que dá para fechar o logger: reabrir o logger **não reinicia** a placa. A faixa 750..950 agora é a padrão do
+firmware, então não precisa mais de `wp` nos comandos (se alguém mandar outro `wp`, ele vale até a placa reiniciar).
 
 *Opcional — degrau de conferência (~15 min, antes do 2.4)*: `n 45` → ESTÁVEL (5–10 min) → `r 55` (5 min) → `r 50`
 → ESTÁVEL. Esperado: sobe passando ~1 °C de 55, tr ≈ 26 s. **Se o Mp passar de ~20 %** ou oscilar várias vezes, parar
@@ -112,34 +116,50 @@ e me mandar o CSV (erro de ganho do modelo). Os degraus de 400 e 1200 s do ensai
 
 ---
 
-## Etapa 2b — Teste de resíduo em malha fechada (~65 min) — FAZER ANTES DAS ETAPAS 3 E 4
+## Etapa 2b — Teste de resíduo em malha fechada — FEITA em 03/12 (11h31–13h08)
 
-Objetivo: confirmar (ou não) a previsão de ±1,0 °C de resíduo com o `b 1`, feita a partir das harmônicas medidas em
-malha aberta. Firmware atual, nada a mudar. Se o resíduo der ≤ 0,3 °C, seguir direto para as Etapas 3 e 4; se
-confirmar, mudar a perturbação ou o observador antes (seção 5.1 do plano).
+CSV `dados\proj2cdig_teste_residuo_2026-12-03_11-31-07.csv`; análise: `python proj2cdig_harmonicas.py`.
+
+| Trecho | Medido | Previsto |
+|---|---|---|
+| `b 1`, faixa 577..1023 | **±1,05 °C**; fundamental 0,01 °C, 2ª/3ª/4ª 0,57/0,35/0,20 °C | ±1,03 °C |
+| `b 0`, faixa 577..1023 | ±6,3 °C (fundamental 6,0 °C; u saturou) | ±7,8 °C |
+| `b 0`, faixa 750..950 (o passo 2b.6 rodou com `b 0`) | ±1,9 °C (fundamental 1,8 °C) → ±0,39 °C em malha aberta | — |
+| OBS em 50 °C sem cooler | σ = 0,03 °C | — |
+
+Conclusão: o observador zera a fundamental, mas na faixa larga o cooler gera harmônicas que a malha amplifica.
+Mudanças (plano, 5.1): faixa **750..950** (perturbação menor; previsão a partir do trecho de `b 0`) e **oscilador do
+observador mais lento** (|z| = 0,9). Previsão para o `b 1` com as duas: **±0,23 °C**.
+
+---
+
+## Etapa 2c — Teste de confirmação com o firmware novo (~65 min) — FAZER ANTES DAS ETAPAS 3 E 4
+
+Mesmo roteiro da 2b, com a placa **regravada** (Etapa 0; o logger deve mostrar `cooler 750..950`). Confirma a
+previsão de ±0,23 °C antes de gastar 2 h 20 min nos ensaios de 1 h.
 
 ```
-python proj2cdig_logger.py COMx --tag teste_residuo --cmd "wp 800 223" --cmd "o 8400"
+python proj2cdig_logger.py COMx --tag teste_confirmacao --cmd "b 1" --cmd "o 8000"
 ```
 
 Tudo no mesmo terminal (comandos digitados + Enter):
 
 | Passo | Comando | Duração / gatilho | O que olhar |
 |---|---|---|---|
-| 2b.1 | (já enviados) | **ESTÁVEL** (25–30 min; pular se a placa já estiver quente) | `#COOLER ... 577..1023` |
-| 2b.2 | `n 50` | **ESTÁVEL** (5–10 min) | `#ESTADO modo=OBS ... obs=1(so senoide)` |
-| 2b.3 | `wt` | **20 min** (~12 períodos) | o canal I compensa a queda média (~8 °C) em alguns minutos; depois, quanto Tp oscila em torno de 50 °C. Previsão: ±1,0 °C, sem a fundamental (forma "de dois picos" por período, 2ª e 3ª harmônicas) |
-| 2b.4 | `b 0` | **8 min** (~5 períodos) | Tp oscila muito (previsão ±6 a 8 °C, fundamental). Se passar de 65 °C ou u ficar preso em 0/21000 o tempo todo: `b 1` antes dos 8 min |
-| 2b.5 | `b 1` e `w0` | ~2 min | volta a 50 °C |
-| 2b.6 | *opcional*: `wp 850 100` e `wt` | +15 min, com `b 1` | resíduo com uma perturbação menor (750..950), direto em malha fechada; depois `w0` |
-| 2b.7 | Ctrl+C | — | subir o CSV `dados\proj2cdig_teste_residuo_*.csv` |
+| 2c.1 | (já enviados) | **ESTÁVEL** (25–30 min; pular se a placa já estiver quente) | `#ESTADO ... wp=[850 100 900]` |
+| 2c.2 | `n 50` | **ESTÁVEL** (5–10 min) | `#ESTADO modo=OBS ... obs=1(so senoide)`; Tp cravado em 50 °C |
+| 2c.3 | `wt` | **20 min** (~12 períodos) | o canal I compensa a queda média em alguns minutos; depois, quanto Tp oscila em torno de 50 °C. **Previsão: ±0,23 °C** (sobra quase só a 3ª harmônica, 3 ondinhas por período do cooler) |
+| 2c.4 | `b 0` | **8 min** (~5 períodos) | Tp oscila no ritmo do cooler. **Previsão: ±1,9 °C** (a malha sem observador amplifica a perturbação) |
+| 2c.5 | `b 1` e `w0` | ~5 min | volta a 50 °C, ESTÁVEL |
+| 2c.6 | *opcional*: `r 55`, 5 min, e `r 50` | +10 min | degrau de conferência: tr ≈ 26 s; Mp entre 10 e 14 % (o ganho real parece ~10 % acima do modelo) |
+| 2c.7 | Ctrl+C | — | subir o CSV `dados\proj2cdig_teste_confirmacao_*.csv` |
 
 | Medida (eu faço com o CSV) | Previsão | Leitura |
 |---|---|---|
-| Resíduo total com `b 1` | ±1,0 °C | ≈ previsão → problema confirmado; ≤ 0,3 °C → seguir para as Etapas 3 e 4 sem mudanças |
-| Fundamental com `b 1` | ≈ 0 | o observador faz o que deve |
-| 2ª e 3ª harmônicas com `b 1` | ~0,5 e ~0,45 °C | as harmônicas é que estouram o limite |
-| Fundamental com `b 0` | ~7,7 °C (4,7 × 1,63) | confirma a amplificação sem observador |
+| Resíduo total com `b 1` | ±0,23 °C | **≤ 0,3 °C → seguir para as Etapas 3 e 4**; acima → me mandar o CSV antes |
+| Fundamental com `b 1` | ≈ 0 | o observador novo ainda cancela a fundamental |
+| Oscilação com `b 0` | ±1,9 °C | confirma a amplificação sem observador (≈ 4,7× a malha aberta) |
+| Mp do degrau (se fez o 2c.6) | 10–14 % | acima de ~20 %: me mandar o CSV (erro de ganho) |
 
 ---
 
@@ -149,23 +169,23 @@ O `f` entra sozinho no modo OBS, partindo do u e do Tp do momento: não precisa 
 perto de 50 °C (fim da Etapa 2).
 
 ```
-python proj2cdig_logger.py COMx --tag ensaio_obs1 --cmd "wp 800 223" --cmd "b 1" --cmd "f"
+python proj2cdig_logger.py COMx --tag ensaio_obs1 --cmd "b 1" --cmd "f"
 ```
 
 Deve aparecer `#ENSAIO2 iniciado ... observador so senoide`. **Não digite nada por 1 h**: `r`, `n`, `x`, `o`, `w`,
 `s`, `p`, `c` encerram o ensaio.
 
-| Tempo | O que a placa faz | O que esperar (simulação, AMP_W = 5,8) |
+| Tempo | O que a placa faz | O que esperar (simulação com o projeto de 03/12, faixa 750..950) |
 |---|---|---|
 | 0 s | referência vai para 45 °C | Tp desce de ~50 para 45 |
-| 400 s | 45 → 55 °C | sobe com sobrepasso de ~10 % (pico ~56 °C), tr ≈ 26 s |
+| 400 s | 45 → 55 °C | sobe com sobrepasso de ~10–14 % (pico ~56 °C), tr ≈ 26 s |
 | 800 s | 55 → 45 °C | desce e assenta |
-| 1000 s | `#ENSAIO2 t=1000 s: perturbacao constante` (cooler 900) | Tp cai ~1,3 °C e volta à referência em alguns minutos (canal I) |
+| 1000 s | `#ENSAIO2 t=1000 s: perturbacao constante` (cooler 900) | Tp cai ~1,8 °C e volta à referência em alguns minutos (canal I) |
 | 1200, 1600 s | degraus | iguais aos anteriores, com o cooler ligado |
-| 1800 s | `perturbacao periodica (w0)` (triangular 577..1023) | **o principal**: o cooler oscila e Tp quase não mexe (±0,2 °C); a curva roxa −d̂ oscila no ritmo do cooler e u oscila para compensar |
-| 2000, 2400 s | degraus com a triangular | sobrepasso de ~10 %, Tp liso |
+| 1800 s | `perturbacao periodica (w0)` (triangular 750..950) | **o principal**: o cooler oscila e Tp quase não mexe (±0,2–0,3 °C); a curva roxa −d̂ oscila no ritmo do cooler e u oscila para compensar |
+| 2000, 2400 s | degraus com a triangular | sobrepasso de ~10–14 %, Tp quase liso |
 | **2800 s** | degrau 45 → 55 °C | **o degrau medido pelo roteiro** |
-| **3000 s** | `#METRICAS degrau de 2800 s ... tr= Mp= ts= \| ISE(2100-3000 s)=` | **anotar a linha inteira**. Esperado: tr ≈ 26 s, Mp ≈ 9–10 %, ts ≈ 88 s, ISE ≈ 3950 |
+| **3000 s** | `#METRICAS degrau de 2800 s ... tr= Mp= ts= \| ISE(2100-3000 s)=` | **anotar a linha inteira**. Esperado: tr ≈ 26 s, Mp ≈ 10–14 %, ts ≈ 90 s, ISE ≈ 3950 |
 | 3000 s | cooler volta a constante | — |
 | 3600 s | `#ENSAIO2 concluido` | a placa **continua em OBS a 45 °C**, cooler desligado |
 
@@ -187,28 +207,28 @@ A linha "ROTEIRO" deve bater com o `#METRICAS` da placa; a análise imprime tamb
 trecho em OBS, que é o ensaio.)
 
 - **Resíduo < 0,3 °C e ts < 100 s**: especificação atendida → Etapa 4.
-- **Resíduo ≥ 0,3 °C ou ts ≥ 100 s**: me mandar o CSV antes da Etapa 4 (suspeitas: ganho ~9 % acima do modelo ou
-  perturbação mais forte a 50 °C; dá para reprojetar com os dados deste ensaio).
+- **Resíduo ≥ 0,3 °C ou ts ≥ 100 s**: me mandar o CSV antes da Etapa 4 (suspeitas: ganho ~10 % acima do modelo ou
+  harmônicas do cooler; dá para reprojetar com os dados deste ensaio).
 
 ## Etapa 4 — Ensaio de 1 h com o observador DESLIGADO (`b 0`, Fig. 2 do roteiro, ~70 min)
 
 Com a placa em OBS e ESTÁVEL em 50 °C (`r 50` no fim da Etapa 3, ~10 min):
 
 ```
-python proj2cdig_logger.py COMx --tag ensaio_obs0 --cmd "wp 800 223" --cmd "b 0" --cmd "f"
+python proj2cdig_logger.py COMx --tag ensaio_obs0 --cmd "b 0" --cmd "f"
 ```
 
-Mesma sequência da Etapa 3. O que muda: a partir de 1800 s **Tp oscila ±6 °C (39 a 60 °C) com u batendo em 21000**
-— a malha sem observador amplifica a perturbação perto de ω0. É o esperado e é seguro (TRIP só em 95 °C). O
+Mesma sequência da Etapa 3. O que muda: a partir de 1800 s **Tp oscila ±1,9 °C** no ritmo do cooler — a malha sem
+observador amplifica a perturbação perto de ω0 (≈ 4,7× a malha aberta). É o esperado e é seguro. O
 `#METRICAS` deste ensaio dá números sem significado (o degrau de 2800 s cai no meio da oscilação); anotar mesmo assim
-(ISE esperado ≈ 19400). Depois do `#ENSAIO2 concluido`: Ctrl+C (ou `r 50` se for fazer a 4b).
+(ISE esperado ≈ 5000). Depois do `#ENSAIO2 concluido`: Ctrl+C (ou `r 50` se for fazer a 4b).
 
 Se só der tempo para um ensaio, fazer a Etapa 3.
 
 ## Etapa 4b (opcional) — Ensaio de 1 h com degrau + senoide (`b 2`, ~70 min)
 
 ```
-python proj2cdig_logger.py COMx --tag ensaio_obs2 --cmd "wp 800 223" --cmd "b 2" --cmd "f"
+python proj2cdig_logger.py COMx --tag ensaio_obs2 --cmd "b 2" --cmd "f"
 ```
 
 Parecido com o `b 1`; a diferença está no degrau do cooler em 1000 s (−d̂ assenta no nível do cooler, ~+2500). Na
@@ -226,7 +246,7 @@ python proj2cdig_plot.py dados\proj2cdig_ensaio_obs1_<data>.csv --relatorio --du
 | Métrica | Critério |
 |---|---|
 | tr, Mp, ts no degrau de 2800 s (linha "ROTEIRO") | tr ≈ 25 s, Mp ≈ 10 %, ts < 100 s com `b 1` |
-| ISE (2100–3000 s) | `b 1` bem menor que `b 0` (simulação: ~3950 contra ~19400) |
+| ISE (2100–3000 s) | `b 1` menor que `b 0` (simulação: ~3950 contra ~5000) |
 | Resíduo da triangular (2100–2400 e 2500–2800 s) | < 0,3 °C com `b 1` |
 | Erro médio no fim dos patamares de cooler constante | ≈ 0 (rejeição de perturbação constante pelo canal I) |
 | Ta | registrada (passo 7 do roteiro) |
@@ -241,7 +261,7 @@ Figuras: `<csv>_analise.png` (estilo Fig. 4) e `dados\proj2cdig_comparacao.png` 
 | Sintoma | Causa provável | O que fazer |
 |---|---|---|
 | Logger não mostra nada, só mensagens `#` | logger do Prj1 com o firmware novo | usar `proj2cdig_logger.py` |
-| Faixa do cooler voltou a 800..1020 | a placa reiniciou | mandar `wp 800 223` de novo (os comandos dos ensaios já mandam) |
+| `#ESTADO` mostra `wp=[910 110 ...]` ou `[800 223 ...]` | firmware antigo gravado, ou alguém mandou `wp` | regravar (Etapa 0) ou mandar `wp 850 100` |
 | Logger parou no meio do ensaio | notebook suspendeu ou cabo mexeu | se a placa não reiniciou, o ensaio continua nela: reabrir o logger (sem `--cmd`) para registrar o resto e anotar o `#METRICAS`; o trecho perdido fica fora do CSV |
 | Salto grande de u ao dar `n 50` | entrou no OBS com Tp longe de 50 | normal (degrau de referência); para partir liso, entrar com Tp estável perto de 50 |
 | u preso em 21000 a 55 °C com o cooler | u de regime acima de U_MAX (Ta alta ou cooler forte) | ensaio com quadrada menor: `f 46 54` (o degrau medido vira 8 °C; anotar) |

@@ -76,8 +76,11 @@ def metr(t, y, yf=1.0, y0=0.0):
     ts = t[fora[-1]+1] - t[0] if len(fora) and fora[-1]+1 < len(t) else np.nan
     return tr, mp, ts
 
-def observador(P, fator, degrau=False, s_pair=None):
-    """Polos: fator × [−1/Tp2, −1/Tz, −1/Tp1, par, par*, −|Re par|] (+ −1,5/Tp1 no de degrau)."""
+def observador(P, fator, degrau=False, s_pair=None, r_osc='padrao'):
+    """Polos: fator × [−1/Tp2, −1/Tz, −1/Tp1, −|Re par|] (+ −1,5/Tp1 no de degrau) e o par do oscilador em
+    r_osc·e^(±j·w0·Ts) (R_OSC = 0,9). r_osc=None: regra do professor (o par também é fator × par do controlador)."""
+    if r_osc == 'padrao':
+        r_osc = R_OSC
     Ts = P['Ts']; A, B, C = P['A'], P['B'], P['C']
     c = 2*np.cos(w0*Ts)
     Phs = np.array([[c, -1], [1, 0]])              # forma do professor: s1(k+1) = 2cos s1 − s2, s2(k+1) = s1
@@ -89,8 +92,12 @@ def observador(P, fator, degrau=False, s_pair=None):
     Ao = np.zeros((4+ng, 4+ng)); Ao[:4, :4] = A; Ao[:4, 4:] = B @ Cg; Ao[4:, 4:] = Phg
     Bo = np.vstack([B, np.zeros((ng, 1))]); Co = np.hstack([C, np.zeros((1, ng))])
     sp = s_pair
-    base = [-1/Tp2, -1/Tz, -1/Tp1, sp, np.conj(sp), -abs(sp.real)] + ([-1/Tp1*1.5] if degrau else [])
-    po = np.exp(fator*np.array(base)*Ts)
+    if r_osc is None:
+        base = [-1/Tp2, -1/Tz, -1/Tp1, sp, np.conj(sp), -abs(sp.real)] + ([-1/Tp1*1.5] if degrau else [])
+        po = np.exp(fator*np.array(base)*Ts)
+    else:
+        base = [-1/Tp2, -1/Tz, -1/Tp1, -abs(sp.real)] + ([-1/Tp1*1.5] if degrau else [])
+        po = np.r_[np.exp(fator*np.array(base)*Ts), r_osc*np.exp(1j*w0*Ts*np.array([1, -1]))]
     L = acker(Ao.T, Co.T, po).T[:, 0]
     Dp = np.hstack([np.zeros(4), Cg[0]])           # d̂(k) = Dp·ξ̂(k)
     return dict(Ao=Ao, Bo=Bo[:, 0], Co=Co[0], L=L, Dp=Dp, po=po)
@@ -134,7 +141,8 @@ def simula(P, OS, OD, obs=1, t_fim=3600, ruido=0.05, ref=None, pert=None, u0=Non
 
 
 MP, TR, TS_MAX = 10.0, 25.0, 100.0
-AMP_DC, AMP_W = 5.6, 5.8
+AMP_DC, AMP_W = 5.6, 1.55   # AMP_W: faixa 750..950 do cooler (03/12)
+R_OSC = 0.9                   # |z| do par do oscilador do observador (proj2cdig_m.m, OBS_R_OSC)
 NOME_OBS = ('desligado', 'só senoide', 'degrau + senoide')
 
 

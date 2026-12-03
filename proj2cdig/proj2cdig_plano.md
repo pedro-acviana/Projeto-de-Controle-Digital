@@ -129,9 +129,14 @@ estado [x1 x2 x3 x4 | s1 s2] (6 polos), entrada conhecida = u **aplicado** (satu
 ```
 
 Como o atraso está na saída, u(k) e d(k) entram juntos no modelo: a compensação usa d̂(k), sem predição.
-Polos (como no professor, mudando só o fator): **fator × [−1/Tp2, −1/Tz, −1/Tp1, par, par*, −|Re(par)|]**, levados a z
-por e^(s·Ts). Com o fator 14 (4.9): |polos| = 0,19 (triplo), 0,31, 0,89 e 0,92;
-**L = [1258,3  18,971  2,6276  1,8166  6532,5  6295,9]'**.
+Polos, **desde 03/12 à tarde**: **fator × [−1/Tp2, −1/Tz, −1/Tp1, −|Re(par)|]** levados a z por e^(s·Ts), e o **par do
+oscilador em 0,9·e^(±jω0Ts)** (`OBS_R_OSC` no `.m`). Com o fator 14: |polos| = 0,19, 0,31, 0,89, 0,92 e 0,9 (par);
+**L = [39,25  2,073  0,2312  −0,1969  92,15  118,4]'**. O oscilador mais lento (converge em ~26 s) amplifica menos as
+harmônicas do cooler e passa 4× menos ruído a u (σ 36 contra 146 contagens); custo: Mp ~2 pontos maior se o ganho real
+estiver 10 % acima do modelo (13,7 contra 11,8 %). Motivo da mudança: seção 5.1.
+
+Até 03/12 de manhã (regra do professor): fator × [−1/Tp2, −1/Tz, −1/Tp1, par, par*, −|Re(par)|], |polos| = 0,19
+(triplo), 0,31, 0,89 e 0,92; L = [1258,3  18,971  2,6276  1,8166  6532,5  6295,9]'.
 
 Diferença para o `.slx` do professor: lá o observador recebe o u **antes** da saturação e da compensação. Na
 nossa simulação e no firmware ele recebe o u **aplicado** (mais d̂ no modelo), que é a mesma coisa sem saturação e
@@ -297,7 +302,31 @@ malha aberta, u = 10200, Ta ≈ 30 °C, cada nível até ESTÁVEL, `w0` entre el
 
   Mexendo só no controle não se chega a 0,3 °C. Opções: (1) linearizar o cooler no firmware (curva estática invertida)
   + oscilador mais lento; (2) perturbação menor; (3) manter e explicar no relatório.
-- **Antes de decidir: teste de resíduo em malha fechada** (instrução, Etapa 2b, ~1 h, firmware atual).
+- **Teste de resíduo em malha fechada (03/12, 11h31–13h08; `dados/proj2cdig_teste_residuo_2026-12-03_11-31-07.csv`;
+  análise: `python proj2cdig_harmonicas.py`)** — **confirmou a previsão**:
+
+  | Trecho | Medido | Previsto |
+  |---|---|---|
+  | `b 1`, 577..1023 | **±1,05 °C** (fundamental 0,01 °C; 2ª/3ª/4ª 0,57/0,35/0,20 °C) | ±1,03 °C |
+  | `b 0`, 577..1023 | ±6,3 °C (fundamental 6,0 °C, 3,7× a malha aberta; u saturou) | ±7,8 °C |
+  | `b 0`, 750..950 (o passo opcional rodou com `b 0`) | ±1,9 °C (fundamental 1,8 °C) | — |
+  | OBS a 50 °C sem cooler | σ = 0,03 °C | — |
+
+  O observador zera a fundamental; o resíduo são as harmônicas que a malha amplifica.
+- **Mudança adotada (03/12 à tarde)**: faixa **750..950** como padrão do firmware (`COOLER_OFFSET 850`, `COOLER_AMP
+  100`) e **oscilador do observador mais lento** (|z| = 0,9). Na faixa 750..950 a fundamental em malha aberta é só
+  ±0,39 °C (`AMP_W` ≈ 1,55), e as harmônicas caem pouco em valor absoluto (3ª ≈ 0,15 °C, quase a mesma da faixa larga):
+  o ganho vem de a perturbação ser menor, não de o cooler ficar linear. Previsões a partir do trecho de `b 0` em
+  750..950 (`proj2cdig_harmonicas.py`):
+
+  | Observador (faixa 750..950) | Resíduo previsto com `b 1` |
+  |---|---|
+  | regra do professor, fator 14 (o gravado até hoje) | ±0,37 °C |
+  | regra do professor, fator 6 | ±0,29 °C |
+  | **fator 14 + oscilador em 0,9 (adotado)** | **±0,23 °C** |
+
+  Com `b 0` a malha leva os ±0,39 °C de malha aberta a ±1,9 °C: continua mostrando a necessidade do observador.
+- Confirmar com o **teste de confirmação** (instrução, Etapa 2c, ~1 h, firmware novo) antes dos ensaios de 1 h.
 
 ### 5.2 Fase 3 — o firmware
 - `proj2cdig/firmware/`: todos os modos do Prj1, `wp`, e o **modo OBS** na estrutura do professor, período
@@ -349,13 +378,15 @@ Em ordem. Cada passo diz onde, o gatilho para seguir e o que sai dele. Os comand
 | B0 | Gravar o firmware | **feito** (03/12) |
 | B1 | Triangular em malha aberta (Fase 0B) | **feito** (03/12): faixa 577..1023, *a* ≈ 1,45 °C (5.1) |
 | B2 | Atualizar o `.m` com a perturbação medida | **feito** (03/12): `b 1` ±0,21 °C com triangular ideal (4.10); com as harmônicas reais do CSV a previsão sobe para ±1,0 °C (5.1) |
-| **B2b** | **Teste de resíduo em malha fechada** (instrução, Etapa 2b) | **próximo** (~1 h de bancada): confirma ou não os ±1,0 °C antes dos ensaios de 1 h |
+| B2b | Teste de resíduo em malha fechada (instrução, Etapa 2b) | **feito** (03/12): ±1,05 °C com `b 1` na faixa 577..1023, como previsto (5.1) |
+| B2c | Projeto novo: faixa 750..950 + oscilador em 0,9 (`.m`, `config.h`) | **feito** (03/12 à tarde); firmware compila. **Rodar o `.m` de novo** (seções 0–9) para as figuras, as tabelas 4.9/4.10 e conferir as `OBS_*` |
+| **B2d** | **Regravar a placa + teste de confirmação** (instrução, Etapas 0 e 2c) | **próximo** (~1 h 20 min): previsão ±0,23 °C com `b 1`, ±1,9 °C com `b 0` |
 | B3 | Degrau de conferência no OBS | pendente (opcional: pode ficar dentro do B5) |
 | B4 | Ensaio de 1 h com `b 0` | pendente |
 | B5 | Ensaio de 1 h com `b 1` (**o principal**) | pendente |
 | B6 | *Opcional*: ensaio com `b 2` | pendente |
 
-**Alerta (simulação de 03/12 com a perturbação medida, ainda como triangular ideal — ver 5.1: com as harmônicas reais a previsão é ±1,0 °C).** O resíduo cresce em proporção à amplitude da perturbação, e
+**Histórico — alerta da manhã de 03/12 (faixa 577..1023, já substituída; ver 5.1).** O resíduo cresce em proporção à amplitude da perturbação, e
 um ganho acima do modelo piora:
 
 | Cenário (faixa 577..1023, u0 = 8400) | `b 1`: resíduo | `b 1`: ts | `b 0`: oscilação |
@@ -368,7 +399,7 @@ um ganho acima do modelo piora:
 A faixa 800..1020 (*a* ≈ 1,15 °C) dá praticamente o mesmo (0,23–0,29 °C). Com `b 0`, Tp oscila ±6 a 10 °C com u
 batendo em U_MAX: é seguro (longe do TRIP de 95 °C) e mostra a amplificação.
 
-#### B2 — atualizar o `.m` (feito em 03/12)
+#### B2 — atualizar o `.m` (feito em 03/12; valores substituídos à tarde: `AMP_W = 1.55`, `U0_MEDIDO = 8000`, `OBS_R_OSC = 0.9`)
 
 Na seção 0 do `proj2cdig_m.m`:
 
@@ -380,24 +411,24 @@ U0_MEDIDO = 8400;   % estimado de u = 9800 -> Tp ~53,5 °C; só aparece no fprin
 Rodar o `.m` e olhar o resíduo e o ts do `b 1` na seção 5. Os ganhos e as linhas `OBS_*` não mudam; não é preciso
 regravar a placa.
 
-#### B4 e B5 — ensaios de 1 h (depois do B2b, ~2 h 40 min)
+#### B4 e B5 — ensaios de 1 h (depois do B2d, ~2 h 40 min)
 
 Passo a passo completo, com a tabela do que esperar em cada instante: **`proj2cdig_instrucao.md`, Etapas 2 a 4**.
 Resumo:
 
-1. **Aquecimento** (Etapa 2, ~30 min): `--tag aquecimento --cmd "wp 800 223" --cmd "b 1" --cmd "o 8400"` → ESTÁVEL →
+1. **Aquecimento** (Etapa 2, ~30 min): `--tag aquecimento --cmd "b 1" --cmd "o 8000"` → ESTÁVEL →
    anotar u, Tp e Ta (u0 = u + 450·(Tp − 50)) → Ctrl+C. Notebook sem suspensão.
-2. **B5, `b 1`** (Etapa 3, ~65 min): `--tag ensaio_obs1 --cmd "wp 800 223" --cmd "b 1" --cmd "f"`. O `f` entra
+2. **B5, `b 1`** (Etapa 3, ~65 min): `--tag ensaio_obs1 --cmd "b 1" --cmd "f"`. O `f` entra
    sozinho no OBS (não precisa de `n 50`). Não digitar nada; anotar o `#METRICAS` em 3000 s. No fim a placa fica em
    OBS a 45 °C: `r 50` e Ctrl+C.
 3. **Ponto de decisão**: `python proj2cdig_analise.py dados\proj2cdig_ensaio_obs1_*.csv`. Resíduo < 0,3 °C e
    ts < 100 s → B4. Senão, me mandar o CSV antes (faixa menor ou reprojeto com o ganho corrigido).
-4. **B4, `b 0`** (Etapa 4, ~70 min): com Tp estável em 50 °C, `--tag ensaio_obs0 --cmd "wp 800 223" --cmd "b 0"
-   --cmd "f"`. Tp vai oscilar ±6 °C com u batendo em 21000: esperado e seguro.
+4. **B4, `b 0`** (Etapa 4, ~70 min): com Tp estável em 50 °C, `--tag ensaio_obs0 --cmd "b 0" --cmd "f"`. Tp vai
+   oscilar ±1,9 °C: esperado.
 5. *Opcional (B6)*: igual com `--tag ensaio_obs2` e `"b 2"`.
 
-O `wp 800 223` vai em todo ensaio porque a faixa volta ao padrão (800..1020) se a placa reiniciar. O degrau de
-conferência (B3) ficou opcional dentro da Etapa 2: os degraus de 400 e 1200 s do ensaio já conferem tr e Mp.
+Com o firmware regravado, a faixa 750..950 é a padrão (não precisa de `wp`). O degrau de conferência (B3) ficou
+opcional dentro das Etapas 2 e 2c: os degraus de 400 e 1200 s do ensaio já conferem tr e Mp.
 
 Anotar em cada ensaio: data, u0 (o u com Tp parado em 50 °C antes do `f`) e Ta.
 
@@ -492,14 +523,18 @@ bancada existirem.
 | ζ e ωn ajustados no Y/R discreto | dá exatamente Mp = 10 % e Tr = 25 s com o atraso |
 | Observador só senoide como padrão (`b 1`) | é o do roteiro; o canal I cuida da perturbação constante |
 | Observador recebe u aplicado (saturado) | não erra durante a saturação |
-| Observador 14× os polos-base | menos sensibilidade a erro de ganho que 6× e 10×, sem o ruído do 18× (4.9) |
+| Observador 14× os polos-base do processo | menos sensibilidade a erro de ganho que 6× e 10×, sem o ruído do 18× (4.9) |
+| Oscilador do observador em 0,9·e^(±jω0Ts) (03/12) | amplifica menos as harmônicas do cooler e 4× menos ruído em u (5.1) |
+| Faixa do cooler 750..950 (03/12) | na 577..1023 as harmônicas do cooler deixavam ±1,05 °C de resíduo (medido); previsão ±0,23 °C (5.1) |
 
 ## 9. Questões em aberto
 
 - [x] Faixa do cooler e AMP_W com `wt` (B1, 03/12): 577..1023, *a* ≈ 1,45 °C, `AMP_W` ≈ 5,8.
-- [ ] **Resíduo previsto de ±1,0 °C com as harmônicas reais do cooler** (5.1): confirmar com o teste de resíduo (B2b) e
-      decidir entre linearizar o cooler, reduzir a perturbação ou explicar no relatório.
-- [ ] Ganho do processo ~9 % acima do modelo? (u = 9800 → ~53,5 °C com Ta 30 °C): confirmar com o u0 do ensaio.
+- [x] Resíduo de ±1,0 °C com as harmônicas do cooler na faixa 577..1023: **confirmado** no teste de resíduo (±1,05 °C).
+- [ ] Projeto novo (faixa 750..950 + oscilador em 0,9): confirmar ±0,23 °C no teste de confirmação (B2d).
+- [ ] Ganho do processo ~10 % acima do modelo (OBS a 50 °C pediu u ≈ 8000 com Ta 30,5 °C; o modelo pede ~8860): Mp
+      esperado 10–14 %. Se passar disso, corrigir Kp no projeto com os dados.
+- [ ] Linearizar o cooler no firmware (curva estática invertida): não feito; fica como melhoria se a faixa menor não bastar.
 - [x] CSV `triangular_ma` no repositório (03/12): `AMP_W` pela fundamental ≈ 6,5.
 - [ ] ts medido na bancada perto do limite de 100 s (4.9): é sensível ao ruído; se passar, repetir o ensaio ou filtrar
       Tp com 5 amostras na métrica.
@@ -515,6 +550,6 @@ bancada existirem.
 | 0 — Perturbação na bancada | **feita**: parte A (29/11), parte B (03/12, faixa 577..1023, *a* ≈ 1,45 °C) |
 | 1 — Modelo do professor | **feita** (02/12): seção 7 rodada, 4 combinações, ISE 3733 |
 | 2 — Projeto discreto | **feita** (02/12): MATLAB, Octave e Python conferem; figuras finais no passo A1 |
-| 3 — Firmware | **gravado** (03/12) |
-| 4 — Ensaios | malha aberta feita (B1); ensaios de 1 h pendentes — passos B4 e B5 |
+| 3 — Firmware | gravado (03/12, manhã); **versão nova** (faixa 750..950, oscilador em 0,9) compilada — regravar (B2d) |
+| 4 — Ensaios | malha aberta (B1) e teste de resíduo (B2b) feitos; teste de confirmação (B2d) e ensaios de 1 h (B4, B5) pendentes |
 | 5 — Análise e entregas | ferramentas prontas (`proj2cdig_analise.py`, `proj2cdig_plot.py`, `outputs/A/proj2cdig_matrizes.tex`); relatório, vídeo e apresentação pendentes — passos C a F |
