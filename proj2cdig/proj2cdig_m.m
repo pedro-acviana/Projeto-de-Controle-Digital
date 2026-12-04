@@ -54,13 +54,13 @@ RUIDO  = 0.05;      % desvio-padrão do ruído de Tp [°C] (Fase 0: 0,06; 0,075 
 
 OBS_FATOR   = 14;          % polos do observador = OBS_FATOR × polos-base (seção 4). Professor: 6;
                            % 14 saiu da tabela de compromisso da seção 6 (plano, 4.9)
-OBS_R_OSC   = 0.9;         % módulo do par do OSCILADOR do observador, em z = r·e^(±j·w0·Ts) (seção 4).
+OBS_R_OSC   = 0.19;        % módulo do par do OSCILADOR do observador, em z = r·e^(±j·w0·Ts) (seção 4).
                            % [] = regra do professor (fator × par do controlador, |z| ≈ 0,19). Com 0,9 o
                            % gerador converge em ~26 s, amplifica menos as harmônicas do cooler (2ω0..4ω0)
                            % e passa 4× menos ruído a u (plano, 5.1)
 OBS_FATORES = [6 10 14 18];   % fatores comparados na tabela da seção 6
 SALVAR_FIG  = true;        % grava as figuras em DIR_OUT
-DIR_OUT     = 'outputs/A'; % figuras e .tex gerados por este script
+DIR_OUT     = 'outputs/B'; % figuras e .tex gerados por este script
 
 %% 1. Modelo identificado no Prj1 (PRBS de 12/11/2026)
 %                    1 + Tz s

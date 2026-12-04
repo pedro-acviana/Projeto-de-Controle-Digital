@@ -126,27 +126,27 @@
 /* gerador da senoide (forma do professor): s1' = 2cos(w0 Ts) s1 − s2, s2' = s1 */
 #define OBS_2COS           1.968295f
 /* controle: u = u0 + NB r + KI xi − (K1 x̂1 + K2 x̂2 + K3 x̂3 + K4 x̂4) − d̂,  xi(k+1) = xi + r − y */
-#define OBS_K1             (-9.3067682f)
+#define OBS_K1             (-9.3067681f)
 #define OBS_K2             (-333.42152f)
 #define OBS_K3             5442.801f
-#define OBS_K4             21.38577f
-#define OBS_KI             21.38577f
-#define OBS_NB             266.32786f
+#define OBS_K4             21.38571f
+#define OBS_KI             21.38571f
+#define OBS_NB             266.32787f
 /* observador só senoide (b 1): estado [x1 x2 x3 x4 s1 s2], d = s1 */
-#define OBS_L1             39.25183f
-#define OBS_L2             2.0725513f
-#define OBS_L3             0.23115338f
-#define OBS_L4             (-0.19685233f)
-#define OBS_L5             92.154226f
-#define OBS_L6             118.3841f
+#define OBS_L1             654.16354f
+#define OBS_L2             14.669584f
+#define OBS_L3             1.6577546f
+#define OBS_L4             1.2006341f
+#define OBS_L5             3449.5403f
+#define OBS_L6             3400.8344f
 /* observador degrau + senoide (b 2, extra): estado [x1 x2 x3 x4 s0 s1 s2], d = s0 + s1, s0' = s0 */
-#define OBS_LD1            (-456.1033f)
-#define OBS_LD2            19.620467f
-#define OBS_LD3            0.32929802f
-#define OBS_LD4            (-0.074652325f)
-#define OBS_LD5            681.49268f
-#define OBS_LD6            193.2516f
-#define OBS_LD7            205.01494f
+#define OBS_LD1            (-8140.3806f)
+#define OBS_LD2            296.16342f
+#define OBS_LD3            1.9266719f
+#define OBS_LD4            1.322834f
+#define OBS_LD5            11709.886f
+#define OBS_LD6            3261.8141f
+#define OBS_LD7            2797.5266f
 
 #define OBS_MODO_PADRAO    1             /* b ao ligar a placa: 0 desligado, 1 só senoide, 2 degrau + senoide */
 
