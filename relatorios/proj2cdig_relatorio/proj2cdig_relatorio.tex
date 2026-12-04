@@ -44,7 +44,7 @@
   literate=
   {°}{{\textdegree}}1 {µ}{{$\mu$}}1 {·}{{$\cdot$}}1 {É}{{\'E}}1 {Á}{{\'A}}1 {Í}{{\'I}}1 {Ã}{{\~A}}1
   {á}{{\'a}}1 {â}{{\^a}}1 {ã}{{\~a}}1 {à}{{\`a}}1 {ç}{{\c{c}}}1 {é}{{\'e}}1 {ê}{{\^e}}1
-  {í}{{\'i}}1 {ó}{{\'o}}1 {õ}{{\~o}}1 {ú}{{\'u}}1 {ª}{{\textordfeminine}}1
+  {í}{{\'i}}1 {ó}{{\'o}}1 {ô}{{\^o}}1 {õ}{{\~o}}1 {ú}{{\'u}}1 {ª}{{\textordfeminine}}1
   {Ω}{{$\Omega$}}1 {Δ}{{$\Delta$}}1 {Σ}{{$\Sigma$}}1 {ζ}{{$\zeta$}}1 {ω}{{$\omega$}}1
   {π}{{$\pi$}}1 {σ}{{$\sigma$}}1 {ξ}{{$\xi$}}1 {̂}{{\textasciicircum}}1
   {—}{{---}}1 {–}{{--}}1 {§}{{\S}}1 {±}{{$\pm$}}1 {²}{{$^2$}}1 {×}{{$\times$}}1
@@ -72,9 +72,11 @@ Perturbações Triangulares em Processo Térmico -- Grupo 2}
 A discrete state-space controller with a proportional-reference/integral-error channel,
 anti-windup and an augmented sinusoidal disturbance observer was designed for the thermal process
 of Prj1CDig and implemented on an ESP32 with $T_s=T_d/2$. Without the observer, the closed loop
-amplifies the fan's triangular disturbance by a factor of 4.7 at $\omega_0$; with it, the simulated
-residual for the measured disturbance falls from $\pm6.3$ to $\pm0.21$\,°C. \pendente{one sentence with the experimental $t_r$,
-$M_p$, $t_s$, ISE and residual.}
+amplifies the fan's periodic disturbance by a factor of 4.7 at $\omega_0$. Bench tests showed that
+the fan is nonlinear: over its full range the disturbance carries 2nd to 4th harmonics that the loop
+amplifies, leaving $\pm1.05$\,°C. With a narrower fan range and a slower observer oscillator, the
+residual measured in closed loop was $\pm0.09$\,°C (limit 0.3\,°C), against $\pm1.8$\,°C without the
+observer. \pendente{one sentence with the 1-h test $t_r$, $M_p$, $t_s$ and ISE.}
 
 \vskip 1mm
 \selectlanguage{brazil}
@@ -86,9 +88,12 @@ discreto segue a estrutura do roteiro: modelo P2DZ na forma modal discretizado p
 $T_s=T_d/2=2{,}743$\,s e o atraso como duas amostras na saída. Os cinco polos do controlador
 cancelam um polo e o zero do processo e deixam uma resposta de 2ª ordem com $M_p=10\,\%$,
 $t_r=25$\,s e $t_s=88$\,s. Sem o observador, o par dominante ($\omega_n=0{,}073$\,rad/s) fica perto
-da frequência do cooler ($\omega_0=0{,}065$\,rad/s) e a malha amplifica a perturbação triangular
-4,7 vezes; com ele, o resíduo simulado com a perturbação medida na bancada cai de $\pm6{,}3$ para
-$\pm0{,}21$\,°C, abaixo do limite de 0,3\,°C. \pendente{Uma frase com $t_r$, $M_p$, $t_s$, ISE e resíduo medidos na bancada.}
+da frequência do cooler ($\omega_0=0{,}065$\,rad/s) e a malha amplifica a perturbação periódica
+4,7 vezes. Na bancada, o cooler mostrou-se não linear: varrendo toda a sua faixa, a perturbação tem
+harmônicas que a malha amplifica, e o resíduo com o observador foi de $\pm1{,}05$\,°C. Com uma faixa
+menor do cooler e o oscilador do observador mais lento, o resíduo medido em malha fechada caiu para
+$\pm0{,}09$\,°C (limite de 0,3\,°C), contra $\pm1{,}8$\,°C sem o observador. \pendente{Uma frase com
+$t_r$, $M_p$, $t_s$ e ISE dos ensaios de 1\,h.}
 \end{abstract}
 
 \selectlanguage{english}
@@ -188,22 +193,22 @@ em regime é de $\approx$0,06\,°C (0,075\,°C com o cooler girando), \semdado{q
 \textbf{Atuador.} O aquecedor usa PWM de 16 bits: uma contagem muda $T_p$ em 0,002\,°C, \semdado{longe
 de provocar ciclo-limite}. $u$ é tratado em contagens em todo o projeto. O limite $U_{max}=21000$
 é o do Prj1, escolhido para ficar entre o $u$ de regime no pior caso e o $u$ pedido no instante
-de um degrau de 10\,°C. Na simulação os degraus saturam por $\approx$11\,s; \semdado{na bancada, com o
-cooler deste projeto ($w=900$ a 55\,°C), $U_{max}$ ainda deixa folga no regime}
-\pendente{conferir o $u$ de regime a 55\,°C com cooler nos ensaios}.
+de um degrau de 10\,°C. Na simulação os degraus saturam por $\approx$5\,s; na bancada, com a
+triangular a 50\,°C, $u$ ficou em $13100\pm900$ (Seção~\ref{sec:testes}), o que deixa folga para os
+$\approx$2300 a mais de 55\,°C.
 
 \subsection{Modelo do processo}
 
 O modelo P2DZ do roteiro,
 \begin{equation}\label{eq:p2dz}
-G(s)=\frac{Y(s)}{U(s)}=K_p\frac{T_zs+1}{(T_{p1}s+1)(T_{p2}s+1)}e^{-T_ds},\quad y=T_p-T_a,
+G(s)=\frac{Y(s)}{U(s)}=K_p\frac{T_zs+1}{(T_{p1}s+1)(T_{p2}s+1)}e^{-T_ds},
 \end{equation}
-foi identificado no Prj1 com uma coleta PRBS feita depois da remontagem da bancada
+com $y=T_p-T_a$, foi identificado no Prj1 com uma coleta PRBS feita depois da remontagem da bancada
 (12/11/2026), com fit de 92,8\,\% (Tabela~\ref{tb:modelo}). Com $T_a=26{,}8$\,°C (média da coleta)
-o modelo prevê $u_0=10540$ contagens no P.O.; na bancada, $u=9800$ levou $T_p$ a
-$\approx$53,5\,°C com $T_a\approx30$\,°C (03/12, ainda subindo), \semdado{o que indica $u_0\approx8400$ para
-50\,°C}. A diferença para o modelo vem em parte da $T_a$ mais alta (de 10540 para 9090) e
-\semdado{sugere um ganho real $\approx$9\,\% acima do $K_p$ identificado} \pendente{$u_0$ e $T_a$ dos ensaios de 1\,h}.
+o modelo prevê $u_0=10540$ contagens no P.O. Na bancada, com o controlador mantendo $T_p$ em
+50\,°C, o $u$ de regime foi de 8000 ($T_a=30{,}5$\,°C) e 9580 ($T_a=27{,}9$\,°C) em dois testes de
+03/12, contra 8860 e 10045 previstos pelo modelo para essas $T_a$: o ganho real fica 5 a 10\,\%
+acima do $K_p$ identificado.
 
 \begin{table}[hb]
 \begin{center}
@@ -221,24 +226,25 @@ $T_{p1}$ & 441,96\,s & fit & 92,8\,\% \\ \bottomrule
 A curva estática do cooler foi levantada em malha aberta ($u=10200$, $T_a\approx30$\,°C), com
 cada nível mantido até $T_p$ estabilizar (Tabela~\ref{tb:cooler}). O efeito é fraco abaixo de 800
 e salta entre 900 e 1000. A perturbação constante usa $w=900$ ($\Delta T_p=-5{,}6$\,°C,
-equivalente a $\approx$2550 contagens de $u$) e a triangular varre quase toda a faixa do cooler,
+equivalente a $\approx$2550 contagens de $u$) e a triangular adotada é
 \begin{equation}\label{eq:tri}
-w(t)=800+223\cdot\mathrm{tri}(\omega_0t),\qquad w\in[577;1023],
+w(t)=850+100\cdot\mathrm{tri}(\omega_0t),\qquad w\in[750;950],
 \end{equation}
 com $\mathrm{tri}$ uma triangular de amplitude unitária e período $2\pi/\omega_0=96{,}7$\,s.
 
-Em malha aberta (03/12, $u=9800$, $T_a\approx29{,}9$\,°C, Fig.~\ref{fig:tri_ma}), essa triangular
-fez $T_p$ oscilar 2,9\,°C de pico a pico, $\pm a=\pm1{,}45$\,°C, em torno de $\approx$45,5\,°C;
-a média de $T_p$ caiu $\approx$8\,°C. A faixa mais estreita, $w\in[800;1020]$, deu
-$\pm1{,}15$\,°C. Ambas ficam bem acima dos 0,3\,°C da especificação; adotou-se a mais larga.
-\pendente{conferir $a$ no CSV; os valores acima foram lidos do gráfico do logger.}
-O cooler retira calor em proporção a $T_p-T_a$: \semdado{a 50\,°C a mesma triangular deve mexer
-$\approx$30\,\% mais} (20/15,6), o que não foi medido.
+Essa faixa foi escolhida depois dos testes de 03/12 (Seção~\ref{sec:harm}). A primeira tentativa
+varria quase toda a faixa do cooler, $w\in[577;1023]$: em malha aberta (Fig.~\ref{fig:tri_ma};
+$u=9800$, $T_a\approx29{,}9$\,°C) ela fez $T_p$ oscilar com fundamental de $\pm1{,}63$\,°C em torno de
+$\approx$45,5\,°C, mas com 2ª, 3ª e 4ª harmônicas fortes, efeito da não linearidade do cooler, que a
+malha fechada amplifica. Na faixa 750..950 a fundamental em malha aberta é de $\pm0{,}39$\,°C
+(deduzida do teste em malha fechada sem observador, Seção~\ref{sec:testes}), ainda bem acima dos
+0,3\,°C da especificação.
 
 Na simulação, a perturbação é representada como uma triangular de amplitude $A_W$ em
 °C equivalentes na entrada do processo (\citealp{Bauchspiess:Prj2CDig}). A fundamental
 ($8/\pi^2=0{,}81$ da amplitude) passa pelo processo com ganho $|G(j\omega_0)|/K_p=0{,}31$, de modo
-que $A_W=a/(0{,}81\cdot0{,}31)\approx4a=5{,}8$\,°C.
+que $A_W=a/(0{,}81\cdot0{,}31)\approx4a$, com $a$ a fundamental de $T_p$ em malha aberta:
+$A_W=1{,}55$\,°C na faixa adotada (6,5\,°C na faixa larga).
 
 \begin{table}[hb]
 \begin{center}
@@ -256,8 +262,9 @@ $w$ & $\Delta T_p$ em regime & $t_{63}$ & Observação \\ \midrule
 
 \begin{figure}[hbt]
  \begin{center}
-  \espacofoto{3.6cm}{figs/proj2cdig\_triangular\_ma.pdf: $T_p$ em malha aberta com a triangular (Etapa 1)}
- \caption{Perturbação triangular em malha aberta ($u$ constante). \pendente{inserir}}
+  \includegraphics[width=8.4cm]{figs/proj2cdig_triangular_ma.pdf}
+ \caption{Triangular do cooler em malha aberta ($u=9800$), em quatro faixas de $w$ (03/12/2026). Em
+ vermelho claro, $T_p$; em escuro, a média de 30\,s.}
  \label{fig:tri_ma}
  \end{center}
 \end{figure}
@@ -404,7 +411,7 @@ o atuador não estiver saturado empurrando para mais saturação, isto é, não 
 A perturbação senoidal é gerada, na forma do roteiro, por
 \begin{equation}
 s(k+1)=\Phi_s\,s(k),\quad d(k)=s_1(k),\quad
-\Phi_s=\begin{bmatrix}2\cos\omega_0T_s&-1\\1&0\end{bmatrix},
+\Phi_s=\begin{bmatrix}2\cos\omega_0T_s&-1\\1&0\end{bmatrix}
 \end{equation}
 com $2\cos\omega_0T_s=1{,}9683$. O observador estima o estado aumentado
 $\xi=[x_1\ x_2\ x_3\ x_4\ |\ s_1\ s_2]^T$:
@@ -420,21 +427,23 @@ $d(k)$ entram juntos no processo, e a compensação usa $\hat d(k)$ sem prediç�
 recebe o $u$ efetivamente aplicado ($u_a$, saturado): sem saturação é o mesmo que receber $v$, e
 durante a saturação o modelo continua certo.
 
-Os polos do observador seguem a regra do script do professor, mudando só o fator:
+No script do professor, os polos do observador são um fator vezes os polos-base
 \begin{equation}
-s_o=\mathrm{fator}\times\big[-\tfrac{1}{T_{p2}},\ -\tfrac{1}{T_z},\ -\tfrac{1}{T_{p1}},\ s_d,\ s_d^*,\ -|\mathrm{Re}\,s_d|\big],
+\big[-\tfrac{1}{T_{p2}},\ -\tfrac{1}{T_z},\ -\tfrac{1}{T_{p1}},\ s_d,\ s_d^*,\ -|\mathrm{Re}\,s_d|\big],
 \end{equation}
-levados a $z$ por $e^{sT_s}$, com $s_d$ o par do controlador. Com fator 14
-(Seção~\ref{sec:fator}):
+com $s_d$ o par do controlador, levados a $z$ por $e^{sT_s}$: o par do oscilador fica rápido ($|z|=0{,}19$ com fator 14). O projeto
+adotado mantém o fator 14 nos polos do processo e põe o par do oscilador mais perto do círculo
+unitário, em $0{,}9\,e^{\pm j\omega_0T_s}$, por causa das harmônicas do cooler (Seção~\ref{sec:harm}):
 \begin{equation}
-z_o=\{0{,}3098;\ 0{,}8873;\ 0{,}9168;\ -0{,}121\pm j0{,}146;\ 0{,}190\},
+z_o=\{0{,}3098;\ 0{,}8873;\ 0{,}9168;\ 0{,}190;\ 0{,}8857\pm j0{,}1596\},
 \end{equation}
 \begin{equation}\label{eq:L}
-L=[1258\ \ 18{,}97\ \ 2{,}628\ \ 1{,}817\ \ 6533\ \ 6296]^T.
+L=[39{,}25\ \ 2{,}073\ \ 0{,}2312\ \ -0{,}1969\ \ 92{,}15\ \ 118{,}4]^T.
 \end{equation}
-Os polos lentos do observador (0,887 e 0,917, dos modos de $T_z$ e $T_{p1}$) não aparecem em
-$Y/R$: a referência excita o processo e o observador igualmente e não gera erro de estimação
-(princípio da separação, \citealp{Franklin:1998}); eles só atuam na resposta à perturbação.
+O oscilador converge com constante de tempo de $\approx$26\,s, menos de um terço do período da
+perturbação. Os polos do observador não aparecem em $Y/R$: a referência excita o processo e o
+observador igualmente e não gera erro de estimação (princípio da separação,
+\citealp{Franklin:1998}); eles só atuam na resposta à perturbação.
 
 \subsection{Por que a malha precisa do observador}
 
@@ -443,59 +452,115 @@ efeito estático da perturbação em malha aberta), calculado na malha linear co
 (processo, canal I, observador). Sem a compensação (\texttt{b 0}), o par dominante, com
 $\omega_n=0{,}073$\,rad/s e $\zeta=0{,}59$, põe o pico de sensibilidade quase em cima de
 $\omega_0=0{,}065$\,rad/s: o ganho em $\omega_0$ vai de 0,32 em malha aberta para 1,50, uma
-\textbf{amplificação de 4,7 vezes}. O canal I rejeita a perturbação constante, mas, para o Mp e o
-$t_r$ do grupo~2, piora a periódica. Com a compensação (\texttt{b 1}), o gerador do observador cria
-um zero de transmissão exatamente em $\omega_0$ (princípio do modelo interno).
+\textbf{amplificação de 4,7 vezes}. O canal I rejeita a perturbação constante, mas, para o $M_p$ e
+o $t_r$ do grupo~2, piora a periódica. Com a compensação (\texttt{b 1}), o gerador do observador cria
+um zero de transmissão exatamente em $\omega_0$ (princípio do modelo interno). Na bancada
+(Seção~\ref{sec:testes}), a mesma triangular deixou $\pm1{,}8$\,°C sem o observador e $\pm0{,}09$\,°C
+com ele.
 
 \begin{figure}[hbt]
  \begin{center}
   \includegraphics[width=8.4cm]{figs/proj2cdig_freq_pert.pdf}
  \caption{Ganho da perturbação para a saída, normalizado por $K_p$: malha aberta e malha fechada
- sem e com a compensação do observador.}
+ sem compensação e com os dois observadores (regra do professor e adotado, ambos com fator 14).}
  \label{fig:freq}
  \end{center}
 \end{figure}
 
-\textbf{Triangular.} Uma triangular de amplitude $A$ tem harmônicas ímpares de amplitude
-$8A/(\pi^2n^2)$: $0{,}81A$ na fundamental, $0{,}09A$ na 3ª e $0{,}03A$ na 5ª. O observador modela
-só a fundamental, que é zerada. A 3ª harmônica não é compensada e ainda é amplificada pelo efeito
-``colchão d'água'' do zero em $\omega_0$ (ganho 0,24 em $3\omega_0$, contra 0,12 em malha aberta),
-mas a amplitude dela já é pequena. Para $A=A_W=5{,}8$\,°C, a soma das harmônicas dá um resíduo
-de 0,15\,°C com o observador, contra 7,1\,°C sem ele e 1,6\,°C em malha aberta: o observador
-rejeita cerca de 98\,\% da amplitude que a malha sem observador deixa passar, como antecipa a
-nota~1 do roteiro. Por isso a estimativa $\hat d$ aparece como uma senoide, e não como uma
-triangular.
+\subsection{Harmônicas do cooler}\label{sec:harm}
+
+Uma triangular de amplitude $A$ tem só harmônicas ímpares, de amplitude $8A/(\pi^2n^2)$: a 3ª tem
+1/9 da fundamental e, depois de filtrada pelo processo, chega a $T_p$ com 4\,\% da fundamental. O
+observador zera a fundamental e o resto é pequeno, como antecipa a nota~1 do roteiro. O cooler
+real, porém, não é linear: na faixa larga ($w\in[577;1023]$), as harmônicas de $T_p$ medidas em
+malha aberta foram de 15, 14 e 7\,\% da fundamental na 2ª, 3ª e 4ª
+(Fig.~\ref{fig:harm}, à esquerda; nas faixas 800..1020 a 677..1023 a 2ª chegou a 26--30\,\%).
+
+Entre $2\omega_0$ e $4\omega_0$ (0,13 a 0,26\,rad/s) a malha está acima da própria banda, que o
+$M_p=10\,\%$ e o $t_r=25$\,s fixam em $\approx$0,07\,rad/s: ali qualquer realimentação amplifica, e o
+zero do observador em $\omega_0$ empurra ainda mais ganho para as vizinhanças (efeito ``colchão
+d'água''). A Tabela~\ref{tb:harm} dá o ganho da malha fechada em relação à malha aberta em cada
+harmônica. Multiplicando as harmônicas medidas em malha aberta por esses ganhos, prevê-se o resíduo
+em malha fechada. Um teste em malha fechada na faixa larga, com a regra do professor (fator 14),
+confirmou a previsão: $\pm1{,}05$\,°C medidos contra $\pm1{,}03$\,°C previstos, com a fundamental
+zerada (0,01\,°C) e as harmônicas no tamanho previsto (Fig.~\ref{fig:harm}, à direita).
+
+\begin{table}[hb]
+\begin{center}
+\caption{Ganho de $|Y/D|$ em malha fechada dividido pelo de malha aberta, por harmônica
+(observadores com fator 14, exceto onde indicado).}\label{tb:harm}
+{\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccc}\toprule
+ & $\omega_0$ & $2\omega_0$ & $3\omega_0$ & $4\omega_0$ & $5\omega_0$ \\ \midrule
+\texttt{b 0} (sem compensação) & 4,70 & 2,50 & 0,63 & 0,62 & 1,16 \\
+professor, fator 14 & 0 & 1,99 & 2,04 & 1,68 & 1,24 \\
+professor, fator 6 & 0 & 1,68 & 1,54 & 1,18 & 0,90 \\
+\textbf{adotado} ($|z_{osc}|=0{,}9$) & 0 & 1,81 & 1,16 & 0,94 & 0,91 \\ \bottomrule
+\end{tabular}}
+\end{center}
+\end{table}
+
+\begin{figure}[hbt]
+ \begin{center}
+  \includegraphics[width=8.4cm]{figs/proj2cdig_harmonicas.pdf}
+ \caption{Harmônicas de $T_p$ com a triangular na faixa 577..1023. Esquerda: malha aberta medida e
+ o que daria uma triangular ideal com a mesma fundamental. Direita: malha fechada com o observador da
+ regra do professor (fator 14), medida e prevista a partir da malha aberta.}
+ \label{fig:harm}
+ \end{center}
+\end{figure}
+
+Com essa perturbação, nenhum ajuste do observador chega a 0,3\,°C: o fator 6 dá $\pm0{,}84$\,°C, o
+oscilador lento $\pm0{,}78$\,°C, e só as harmônicas, sem amplificar nem atenuar, já somam
+$\pm0{,}61$\,°C. Acrescentar geradores em $2\omega_0$ e $3\omega_0$ ao observador piora
+($\pm1{,}1$ a $\pm2{,}3$\,°C): zerar essas frequências empurra a amplificação para as harmônicas
+seguintes. Por isso duas mudanças foram feitas:
+\begin{enumerate}
+\item \textbf{faixa do cooler 750..950}: a fundamental em malha aberta cai para $\pm0{,}39$\,°C,
+e a 3ª harmônica fica em $\approx$0,15\,°C, quase a mesma da faixa larga em valor absoluto: o ganho
+vem de a perturbação ser menor, não de o cooler ficar linear;
+\item \textbf{oscilador do observador em $0{,}9\,e^{\pm j\omega_0T_s}$}: o zero em $\omega_0$ fica
+mais estreito e a amplificação em $3\omega_0$ cai de 2,04 para 1,16 (Tabela~\ref{tb:harm}); o
+ruído do sensor passado a $u$ cai 4 vezes (Tabela~\ref{tb:fator}).
+\end{enumerate}
+Com as duas, a previsão para a faixa adotada era de $\pm0{,}23$\,°C (contra $\pm0{,}37$\,°C com a
+regra do professor e fator 14, e $\pm0{,}29$\,°C com fator 6); o teste de confirmação mediu
+$\pm0{,}09$\,°C (Seção~\ref{sec:testes}). A análise está em \texttt{proj2cdig\_harmonicas.py}.
 
 \subsection{Compromisso dos polos do observador}\label{sec:fator}
 
 O roteiro pede refinar os polos do observador na simulação (passo~5) e justificar o compromisso
-(passo~9). A seção~6 do script simula o ensaio completo (Seção~\ref{sec:sim}) para vários fatores
-(Tabela~\ref{tb:fator}).
+(passo~9). A seção~6 do script simula o ensaio completo (Seção~\ref{sec:sim}) para vários fatores,
+com o oscilador em 0,9 (Tabela~\ref{tb:fator}).
 
 \begin{table}[hb]
 \begin{center}
-\caption{Fator dos polos do observador: ensaio simulado com ruído de 0,05\,°C e $A_W=5{,}8$\,°C;
-$\sigma_u$ = ruído do sensor passado a $u$; $M_p$ com erro de $\pm20\,\%$ em $K_p$.}\label{tb:fator}
-\begin{tabular}{lccccccc}\toprule
-Fator & $t_r$ & $M_p$ & ISE & Tri. & $\sigma_u$ & \multicolumn{2}{c}{$M_p$, $K_p$} \\
- & [s] & [\%] & & [°C] & [cont.] & +20\,\% & $-20$\,\% \\ \midrule
-6 & 26,5 & 8,8 & 3940 & 0,23 & 63 & 21 & 4,2 \\
-10 & 26,3 & 9,3 & 3952 & 0,19 & 98 & 16 & 7,0 \\
-\textbf{14} & \textbf{26,2} & \textbf{9,4} & \textbf{3949} & \textbf{0,21} & \textbf{162} & \textbf{13} & \textbf{7,0} \\
-18 & 26,1 & 9,4 & 3943 & 0,24 & 227 & 12 & 8,5 \\ \bottomrule
-\end{tabular}
+\caption{Fator dos polos do observador (oscilador em $|z|=0{,}9$): ensaio simulado com ruído de
+0,05\,°C e $A_W=1{,}55$\,°C; $\sigma_u$ = ruído do sensor passado a $u$; $M_p$ com erro de
+$\pm20\,\%$ em $K_p$.}\label{tb:fator}
+{\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{lcccccccc}\toprule
+Fator & $t_r$ & $M_p$ & $t_s$ & ISE & Tri. & $\sigma_u$ & \multicolumn{2}{c}{$M_p$, $K_p$} \\
+ & [s] & [\%] & [s] & & [°C] & [cont.] & +20\,\% & $-20$\,\% \\ \midrule
+6 & 24,0 & 22,5 & -- & 5142 & 1,42 & 270 & 27 & 92 \\
+10 & 25,6 & 11,4 & 88 & 4019 & 0,19 & 83 & 7,9 & 13 \\
+\textbf{14} & \textbf{26,1} & \textbf{10,0} & \textbf{88} & \textbf{3983} & \textbf{0,16} & \textbf{42} & \textbf{17} & \textbf{11} \\
+18 & 26,1 & 10,1 & 88 & 3989 & 0,16 & 39 & 17 & 12 \\ \bottomrule
+\end{tabular}}
 \end{center}
 \end{table}
 
-Com o modelo nominal, todos os fatores deixam o resíduo da triangular abaixo de 0,3\,°C (de 0,19
-a 0,24\,°C, o menor com fator 10), e $t_r$, $M_p$ e ISE quase não mudam. O que muda é a sensibilidade a erro de ganho: com $K_p$ 20\,\%
-acima do modelo, \semdado{erro plausível para um fit de 93\,\%}, o sobrepasso vai de 21\,\% (fator 6, o do
-script do professor) para 13\,\% (fator 14). O custo é o ruído do sensor que chega a $u$: 162
-contagens com fator 14 (0,8\,\% de $U_{max}$), contra 63 com fator 6. De 14 para 18 quase nada
-melhora e o ruído sobe 40\,\%. Adotou-se o fator 14. O $t_s$ não foi usado como critério: a faixa
-de 2\,\% de um degrau de 10\,°C é $\pm0{,}2$\,°C, da ordem do resíduo mais o ruído. Nesta simulação
-ele deu 88\,s com os fatores 10 e 14 e 151 e 110\,s com 6 e 18, e um sorteio diferente do ruído muda
-o $t_s$ de um mesmo fator de 88 para $\approx$150\,s.
+Com o oscilador em 0,9, o fator 6 não serve: os polos do processo no observador (0,95 e 0,96) ficam
+lentos demais perto do oscilador e a resposta à perturbação fica mal amortecida (resíduo de
+$\pm1{,}42$\,°C e $M_p$ de 92\,\% com $K_p$ 20\,\% abaixo do modelo). De 10 para 14 o $M_p$ nominal
+chega a 10\,\% e o ruído em $u$ cai à metade; de 14 para 18 quase nada muda. Adotou-se o fator 14.
+O custo do oscilador lento é a sensibilidade a erro de ganho: com $K_p$ 20\,\% acima do modelo, o
+sobrepasso vai a 17\,\% (13\,\% com a regra do professor e fator 14). Na bancada o ganho real ficou
+5 a 10\,\% acima do modelo (Seção~\ref{sec:montagem}), o que leva a esperar $M_p$ de 11 a 14\,\%. A regra
+pura do professor (fator 6, oscilador em $|z|=0{,}49$) foi comparada na bancada
+(Seção~\ref{sec:testes}). O $t_s$ não foi usado como critério: a faixa de 2\,\% de um degrau de
+10\,°C é $\pm0{,}2$\,°C, da ordem do resíduo mais o ruído, e um sorteio diferente do ruído muda o
+$t_s$ de um mesmo projeto de 88 para $\approx$150\,s.
 
 %===============================================================================
 \section{Simulação}\label{sec:sim}
@@ -503,20 +568,33 @@ o $t_s$ de um mesmo fator de 88 para $\approx$150\,s.
 \subsection{Modelo do professor (\texttt{Prj2CDig.slx})}
 
 A seção~7 do script roda o \texttt{Prj2CDig.slx} do roteiro com os ganhos \eqref{eq:ganhos} e
-\eqref{eq:L}, saturação em $U_{max}=21000$, perturbação triangular, e as quatro combinações de
-anti-windup e observador (Fig.~\ref{fig:slx}). Com a amplitude provisória $A_W=2$\,°C, usada antes
-da medição na bancada: sem o observador, $Y$ oscila $\approx\pm$1,3\,°C entre 1800 e 3000\,s; com
-ele, $Y$ fica praticamente liso; com anti-windup e observador, o ISE de 2100 a 3000\,s foi de
-3733\,°C$^2\cdot$s. \pendente{refazer as 4 rodadas com $A_W=5{,}8$\,°C e anotar os ISE do Display.} No degrau de
-2800\,s o sobrepasso sai menor que 10\,\%, \semdado{porque $u$ encosta em $U_{max}$ no início da subida e o
-anti-windup do modelo do professor, que congela o integrador sempre que satura, segura a subida}
-\pendente{conferir no scope de $u$ e com o anti-windup desligado}.
+\eqref{eq:L}, saturação em $U_{max}=21000$, triangular com $A_W=1{,}55$\,°C e as quatro combinações
+de anti-windup e observador (Tabela~\ref{tb:slx}, Fig.~\ref{fig:slx}). O modelo parte a frio
+($T_p=T_a$) e não tem ruído. Sem o observador, $Y$ oscila nos patamares de 1800 a 3000\,s; com ele,
+fica praticamente liso, e o ISE cai $\approx$9\,\%. O anti-windup quase não muda o ISE nessa janela,
+porque a saturação nos degraus é curta; o efeito dele aparece na partida a frio (0 a 300\,s).
+
+\begin{table}[hb]
+\begin{center}
+\caption{ISE de 2100 a 3000\,s no \texttt{Prj2CDig.slx} (bloco Display).}\label{tb:slx}
+\begin{tabular}{lcc}\toprule
+ & sem observador & com observador \\ \midrule
+sem anti-windup & 4119 & 3754 \\
+com anti-windup & 4077 & \textbf{3741} \\ \bottomrule
+\end{tabular}
+\end{center}
+\end{table}
 
 \begin{figure*}[t]
  \begin{center}
-  \espacolargo{5.5cm}{Prints dos scopes do Prj2CDig.slx nas 4 combinações (sem/com anti-windup, sem/com
-  observador) e do diagrama com o ISE no Display (outputs/A)}
- \caption{Simulação no \texttt{Prj2CDig.slx} do roteiro com os ganhos do grupo~2. \pendente{inserir prints}}
+  \includegraphics[width=8.4cm]{figs/proj2cdig_slx_aw0_obs0_y.png}\hfill
+  \includegraphics[width=8.4cm]{figs/proj2cdig_slx_aw0_obs1_y.png}\\[1mm]
+  \includegraphics[width=8.4cm]{figs/proj2cdig_slx_aw1_obs0_y.png}\hfill
+  \includegraphics[width=8.4cm]{figs/proj2cdig_slx_aw1_obs1_y.png}
+ \caption{Scopes do \texttt{Prj2CDig.slx} com os ganhos do grupo~2, nas quatro combinações de
+ anti-windup e observador (título de cada painel). Em cima, $u$ (contagens); embaixo, $R$ e $Y$
+ (°C). A perturbação (scope \texttt{Prj2\_Ta\_W}) é a mesma nas quatro: constante a partir de
+ 1000\,s e triangular de 1800 a 3000\,s.}
  \label{fig:slx}
  \end{center}
 \end{figure*}
@@ -527,27 +605,27 @@ A seção~5 do script reproduz o ensaio da Figura~4 do roteiro como o firmware o
 contínuo \eqref{eq:p2dz} com o atraso exato, controlador e observador discretos, saturação,
 anti-windup, ruído de 0,05\,°C em $T_p$ e a perturbação do cooler. A referência alterna entre 45
 e 55\,°C a cada 400\,s; o cooler fica desligado até 1000\,s, constante ($A_{DC}=5{,}6$\,°C) até
-1800\,s, triangular ($\pm A_W$ em torno do nível constante) até 3000\,s e constante até 3600\,s.
-$t_r$, $M_p$ e $t_s$ são medidos no degrau de 45 para 55\,°C em 2800\,s, sobre $T_p$ filtrado por
-média de 3 amostras (o ruído do sensor não é sobrepasso), e o ISE de 2100 a 3000\,s. A
-triangular tem a amplitude medida, $A_W=5{,}8$\,°C (Seção~\ref{sec:cooler}); o nível médio dela é
-o do cooler constante, mais baixo que o da bancada, mas o DC é rejeitado pelo canal~I. Os resultados estão na Tabela~\ref{tb:sim} e nas
+1800\,s, triangular ($\pm A_W$ em torno do nível constante, $A_W=1{,}55$\,°C) até 3000\,s e
+constante até 3600\,s. $t_r$, $M_p$ e $t_s$ são medidos no degrau de 45 para 55\,°C em 2800\,s,
+sobre $T_p$ filtrado por média de 3 amostras (o ruído do sensor não é sobrepasso), e o ISE de 2100
+a 3000\,s. A simulação usa uma triangular ideal, sem as harmônicas do cooler real
+(Seção~\ref{sec:harm}). Os resultados estão na Tabela~\ref{tb:sim} e nas
 Figs.~\ref{fig:ensaiosim} e \ref{fig:degrau2800}; o comando \texttt{b} do firmware escolhe o
 observador: \texttt{b 0} sem compensação, \texttt{b 1} só senoide (o do roteiro) e \texttt{b 2}
 um extra com degrau e senoide.
 
 \begin{table}[hb]
 \begin{center}
-\caption{Ensaio simulado (seção 5 do script, $A_W=5{,}8$\,°C).}\label{tb:sim}
+\caption{Ensaio simulado (seção 5 do script, $A_W=1{,}55$\,°C).}\label{tb:sim}
 \begin{tabular}{lccc}\toprule
  & \texttt{b 0} & \texttt{b 1} & \texttt{b 2} \\ \midrule
-$t_r$ [s] & 18,2 & \textbf{26,2} & 26,1 \\
-$M_p$ [\%] & 48,9 & \textbf{9,4} & 9,7 \\
-$t_s$ [s] & não acomoda & \textbf{88} & 112 \\
-ISE [°C$^2\cdot$s] & 19395 & \textbf{3949} & 3947 \\
-Resíduo tri. [°C] & $\pm6{,}25$ & $\pm\mathbf{0{,}21}$ & $\pm0{,}29$ \\
-Degrau de $W$ [°C] & $-4{,}2/+1{,}7$ & $-1{,}3/+0{,}7$ & $-1{,}2/+0{,}9$ \\
-Saturado [s] & 143 & 14 & 16 \\ \bottomrule
+$t_r$ [s] & 22,8 & \textbf{26,1} & 25,8 \\
+$M_p$ [\%] & 13,7 & \textbf{10,0} & 11,2 \\
+$t_s$ [s] & não acomoda & \textbf{88} & 192 \\
+ISE [°C$^2\cdot$s] & 5150 & \textbf{3983} & 4021 \\
+Resíduo tri. [°C] & $\pm1{,}85$ & $\pm\mathbf{0{,}16}$ & $\pm0{,}18$ \\
+Degrau de $W$ [°C] & $-2{,}0/+3{,}3$ & $-1{,}8/+1{,}2$ & $-1{,}7/+1{,}8$ \\
+Saturado [s] & 11 & 5 & 5 \\ \bottomrule
 \end{tabular}
 \end{center}
 \end{table}
@@ -570,26 +648,23 @@ Saturado [s] & 143 & 14 & 16 \\ \bottomrule
  \end{center}
 \end{figure*}
 
-Com o observador só senoide, as quatro especificações são atendidas: $t_r=26{,}2$\,s,
-$M_p=9{,}4\,\%$, $t_s=88$\,s e resíduo de $\pm0{,}21$\,°C (a previsão linear sem ruído é
-0,15\,°C; o resto é ruído). $u$ só encosta em $U_{max}$ nas trocas de referência (14\,s no total);
-na bancada, com $u_0\approx8400$ em vez dos 10547 do modelo, a folga até $U_{max}$ é maior. Sem o
-observador, a triangular amplificada chega a $\pm6{,}25$\,°C, 4,3 vezes os $\pm1{,}45$\,°C de malha
-aberta (a análise linear da Fig.~\ref{fig:freq} prevê 4,7 na fundamental), $u$ satura por 143\,s e
-o degrau de 2800\,s cai no meio da oscilação: o $M_p$ de 49\,\% não tem significado e $T_p$ não
-acomoda. O observador também reduz a
-queda no degrau da perturbação constante, de $-4{,}2$ para $-1{,}3$\,°C, porque gera componentes
-DC que se somam ao canal I (como nota o roteiro). O \texttt{b 2} estima o nível do cooler
-($\hat d\approx-2550$) e reduz um pouco mais essa queda, mas com a triangular medida fica pior que o
-\texttt{b 1} no que o roteiro mede: resíduo de $\pm0{,}29$\,°C e $t_s=112$\,s.
+Com o observador só senoide, as quatro especificações são atendidas: $t_r=26{,}1$\,s,
+$M_p=10{,}0\,\%$, $t_s=88$\,s e resíduo de $\pm0{,}16$\,°C, quase todo ruído (a triangular ideal
+deixaria 0,02\,°C; com as harmônicas reais a previsão é $\pm0{,}23$\,°C e o medido, $\pm0{,}09$\,°C
+periódicos). $u$ só encosta em $U_{max}$ nas trocas de referência (5\,s no total). Sem o
+observador, a triangular amplificada chega a $\pm1{,}85$\,°C, 4,7 vezes os $\pm0{,}39$\,°C de malha
+aberta, praticamente o que a bancada mediu ($\pm1{,}8$\,°C), e o degrau de 2800\,s não acomoda. O
+\texttt{b 2} estima também o nível do cooler, mas fica pior que o \texttt{b 1} no que o roteiro
+mede ($t_s=192$\,s). Com o oscilador lento, o observador ajuda menos no degrau da perturbação
+constante ($-1{,}8$\,°C, contra $-1{,}3$\,°C com a regra do professor): esse degrau fica a cargo
+do canal~I.
 
 \textbf{O que o ISE mede.} A janela de 2100 a 3000\,s contém duas trocas de referência de 10\,°C
-(2400 e 2800\,s). Logo após cada uma, o erro começa em 10\,°C e cai em $\approx$25\,s: esses dois
-transitórios (100\,s após cada troca) dão praticamente todo o ISE com o observador: 3946 de
-3954\,°C$^2\cdot$s na réplica do script em Python; o resto da janela, com a triangular atenuada,
-soma 8. Por isso o ISE quase não muda com o fator do observador (Tabela~\ref{tb:fator}). Sem o
-observador ele sobe para $\approx$19400, e a maior parte (12400) vem da triangular amplificada fora
-dos transitórios.
+(2400 e 2800\,s). Logo após cada uma, o erro começa em 10\,°C e cai em $\approx$25\,s: com o
+observador, esses dois transitórios (100\,s após cada troca) dão praticamente todo o ISE (3952 de
+3956\,°C$^2\cdot$s na réplica do script em Python), e a triangular atenuada soma 4. Por isso o ISE
+quase não muda com o fator do observador (Tabela~\ref{tb:fator}). Sem o observador ele sobe para
+$\approx$5000, com $\approx$1000 vindos da triangular amplificada.
 
 %===============================================================================
 \section{Implementação na ESP32}\label{sec:impl}
@@ -622,8 +697,61 @@ amplitude provisória $A_W=2$\,°C, de acordo com a previsão linear.
 %===============================================================================
 \section{Resultados Experimentais}\label{sec:exp}
 
-\pendente{Etapas 3 e 4 da bancada: ensaios de 1\,h com \texttt{b 0} e \texttt{b 1}; data, $u_0$ e
-$T_a$ de cada um; $A_W$ medido na Etapa 1 e a simulação refeita com ele.}
+\subsection{Testes em malha fechada}\label{sec:testes}
+
+Antes dos ensaios de 1\,h, três testes em malha fechada (03/12/2026, $T_p$ em 50\,°C no modo
+\texttt{OBS}, triangular ligada por 20 a 25\,min e, em alguns, a compensação desligada com
+\texttt{b 0}) mediram o resíduo com cada observador (Tabela~\ref{tb:testes}, Fig.~\ref{fig:testes}).
+O resíduo periódico é o (máximo$-$mínimo)/2 da soma das harmônicas ajustadas a $T_p$ nos últimos
+9 a 12 períodos; o ruído sobra no ajuste.
+
+\begin{table}[hb]
+\begin{center}
+\caption{Resíduo da triangular em malha fechada na bancada (03/12/2026) e previsão a partir da
+malha aberta.}\label{tb:testes}
+{\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llccc}\toprule
+$w$ & Observador & Medido & Previsto & $\sigma$ resto \\
+ & & [°C] & [°C] & [°C] \\ \midrule
+577..1023 & \texttt{b 0} & $\pm6{,}3$ & $\pm7{,}8$ & 0,44 \\
+577..1023 & prof., fator 14 & $\pm1{,}05$ & $\pm1{,}03$ & 0,15 \\
+750..950 & \texttt{b 0} & $\pm1{,}8$ & $\pm1{,}9$ & 0,14 \\
+750..950 & \textbf{adotado} & $\pm\mathbf{0{,}09}$ & $\pm0{,}23$ & 0,10 \\
+750..950 & prof., fator 6 & $\pm0{,}09$ & $\pm0{,}29$ & 0,22 \\ \bottomrule
+\end{tabular}}
+\end{center}
+\end{table}
+
+\begin{figure}[hbt]
+ \begin{center}
+  \includegraphics[width=8.4cm]{figs/proj2cdig_testes_mf.pdf}
+ \caption{Testes em malha fechada: $T_p-50$ nos últimos períodos de cada trecho. Faixa cinza: limite
+ de $\pm0{,}3$\,°C.}
+ \label{fig:testes}
+ \end{center}
+\end{figure}
+
+\begin{itemize}
+\item Na faixa larga, a fundamental foi zerada (0,01\,°C) e o resíduo, feito das harmônicas, ficou
+como previsto: foi o que levou às mudanças da Seção~\ref{sec:harm}.
+\item Com a faixa 750..950 e o observador adotado, o resíduo periódico foi de $\pm0{,}09$\,°C,
+dentro do limite em todos os períodos; com o ruído, $T_p$ ficou entre 49,75 e 50,41\,°C. A previsão
+foi conservadora: as harmônicas medidas saíram menores que as estimadas a partir do trecho com
+\texttt{b 0}. Sem o observador, a mesma triangular deixou $\pm1{,}8$\,°C: o observador reduz a
+oscilação 20 vezes.
+\item A regra pura do professor (fator 6, oscilador em $|z|=0{,}49$) teve o mesmo resíduo
+periódico, mas a média de $T_p$ derivou $\pm0{,}35$\,°C em ciclos de vários minutos ($\sigma$ do
+resto 0,22\,°C, com $T_a$ estável) e alguns períodos chegaram a $\pm0{,}48$\,°C. \semdado{A hipótese
+é que os polos lentos desse observador (0,95 e 0,96) demoram a separar o nível médio do cooler da
+senoide.}
+\item Com a triangular a 50\,°C, $u$ ficou em $13100\pm900$ contagens, longe de $U_{max}$; antes
+dela, $u_0=9580$ com $T_a=27{,}9$\,°C, 5\,\% abaixo do previsto pelo modelo (10045).
+\end{itemize}
+
+\subsection{Ensaios de 1\,h}
+
+\pendente{Etapas 3 e 4 da bancada: ensaios de 1\,h com \texttt{b 1} e \texttt{b 0}; data, $u_0$ e
+$T_a$ de cada um.}
 
 \begin{figure*}[t]
  \begin{center}
@@ -637,16 +765,16 @@ $T_a$ de cada um; $A_W$ medido na Etapa 1 e a simulação refeita com ele.}
 
 \begin{table}[hb]
 \begin{center}
-\caption{Resultados na bancada (degrau de 2800\,s e ISE de 2100 a 3000\,s), com a simulação
-refeita para o $A_W$ medido.}\label{tb:exp}
+\caption{Ensaios de 1\,h na bancada (degrau de 2800\,s e ISE de 2100 a 3000\,s) e simulação
+(Tabela~\ref{tb:sim}).}\label{tb:exp}
 \begin{tabular}{lcccc}\toprule
  & \multicolumn{2}{c}{\texttt{b 0}} & \multicolumn{2}{c}{\texttt{b 1}} \\
  & bancada & sim. & bancada & sim. \\ \midrule
-$t_r$ [s] & \pendente{} & \pendente{} & \pendente{} & \pendente{} \\
-$M_p$ [\%] & \pendente{} & \pendente{} & \pendente{} & \pendente{} \\
-$t_s$ [s] & \pendente{} & \pendente{} & \pendente{} & \pendente{} \\
-ISE & \pendente{} & \pendente{} & \pendente{} & \pendente{} \\
-Resíduo da tri. [°C] & \pendente{} & \pendente{} & \pendente{} & \pendente{} \\
+$t_r$ [s] & \pendente{} & 22,8 & \pendente{} & 26,1 \\
+$M_p$ [\%] & \pendente{} & 13,7 & \pendente{} & 10,0 \\
+$t_s$ [s] & \pendente{} & -- & \pendente{} & 88 \\
+ISE & \pendente{} & 5150 & \pendente{} & 3983 \\
+Resíduo da tri. [°C] & \pendente{} & 1,85 & \pendente{} & 0,16 \\
 $T_a$ [°C] & \pendente{} & -- & \pendente{} & -- \\ \bottomrule
 \end{tabular}
 \end{center}
@@ -664,20 +792,22 @@ linear).}
 
 \begin{itemize}
 \item O par dominante pedido para o grupo~2 ($\omega_n\approx\omega_0$) faz a malha sem observador
-amplificar a perturbação triangular; \semdado{o observador não é só uma melhoria, é o que torna a
-especificação de 0,3\,°C atingível} (simulação; \pendente{confirmar com os ensaios \texttt{b 0} e \texttt{b 1}}).
-\item O observador compensa só a fundamental; a 3ª harmônica sai levemente amplificada. \semdado{Um segundo
-gerador em $3\omega_0$ zeraria também essa componente, à custa de dois estados e de mais ruído
-em $u$} (não simulado).
-\item O fator 14 dos polos do observador troca ruído em $u$ por robustez a erro de ganho; o fator 6
-do script do professor também cumpre a especificação de resíduo com o modelo nominal.
-\item A folga no resíduo é pequena: $\pm0{,}21$\,°C simulado contra o limite de 0,3\,°C. \semdado{Corrigindo
-a amplitude para 50\,°C e com o ganho $\approx$9\,\% acima do modelo, a simulação chega a
-$\approx\pm0{,}31$\,°C}; \pendente{comparar com o ensaio \texttt{b 1}}.
+amplificar a perturbação periódica: na bancada, $\pm1{,}8$\,°C sem observador contra $\pm0{,}09$\,°C
+com ele. O observador não é só uma melhoria: é o que torna a especificação de 0,3\,°C atingível.
+\item O cooler não é linear, e a perturbação real tem 2ª a 4ª harmônicas que a malha, acima da sua
+banda, amplifica. Com o cooler varrendo toda a faixa, o resíduo foi de $\pm1{,}05$\,°C, e nenhum
+ajuste linear do controlador ou do observador resolve isso: geradores extras em $2\omega_0$ e
+$3\omega_0$ pioram. A solução adotada foi reduzir a faixa do cooler e deixar o oscilador do
+observador mais lento. Uma alternativa não testada é linearizar o cooler no firmware, gerando $w$
+pela curva estática invertida para que o calor retirado, e não o PWM, seja triangular.
+\item O oscilador em $|z|=0{,}9$ desvia da regra do script do professor; ele amplifica menos as
+harmônicas e passa 4 vezes menos ruído a $u$, ao custo de mais sensibilidade do $M_p$ a erro de
+ganho. Com ele, o fator dos polos do processo precisa ser de pelo menos 10.
+\item O ganho real ficou 5 a 10\,\% acima do $K_p$ identificado (pelo $u_0$ medido em dois dias
+diferentes): o $M_p$ medido deve sair acima de 10\,\%. Se passar muito, o par pode ser refeito com o
+$K_p$ corrigido.
 \item O $t_s$ na janela de 2800 a 3000\,s é sensível ao ruído e ao resíduo; $t_r$, $M_p$ e ISE são
 métricas mais estáveis \semdado{entre ensaios} (visto só entre simulações com ruídos diferentes).
-\item O cooler é fortemente não linear (salto entre 900 e 1000) e \semdado{o $d$ real não é exatamente uma
-triangular}; \pendente{comentar o que a bancada mostrou}.
 \end{itemize}
 
 %===============================================================================
@@ -685,11 +815,14 @@ triangular}; \pendente{comentar o que a bancada mostrou}.
 
 O controlador no espaço de estados com canal integral e observador aumentado de perturbações
 senoidais, projetado na estrutura discreta do roteiro ($T_s=T_d/2=2{,}743$\,s, $K$, $K_i$, $N_b$ e
-$L$ em \eqref{eq:ganhos} e \eqref{eq:L}), atende às especificações do grupo~2 em simulação:
-$t_r=26{,}2$\,s, $M_p=9{,}4\,\%$, $t_s=88$\,s e resíduo da triangular medida de $\pm0{,}21$\,°C. O
-resultado central é que, para o par dominante pedido, a malha sem observador amplifica a
-perturbação triangular 4,7 vezes, e o gerador em $\omega_0$ é o que a traz para baixo de 0,3\,°C.
-\pendente{Resultados da bancada.}
+$L$ em \eqref{eq:ganhos} e \eqref{eq:L}), atende às especificações do grupo~2 em simulação
+($t_r=26{,}1$\,s, $M_p=10{,}0\,\%$, $t_s=88$\,s, resíduo de $\pm0{,}16$\,°C) e, no teste em malha
+fechada, deixou um resíduo de $\pm0{,}09$\,°C da perturbação do cooler. Dois resultados centrais: para o
+par dominante pedido, a malha sem observador amplifica a perturbação periódica cerca de 4,7 vezes,
+e o gerador em $\omega_0$ é o que a traz para baixo de 0,3\,°C; e a não linearidade do cooler gera
+harmônicas que nenhum controlador linear com essas especificações rejeita, o que levou a reduzir a
+faixa do cooler e a deixar o oscilador do observador mais lento.
+\pendente{Resultados dos ensaios de 1\,h.}
 
 Código e dados: \url{https://github.com/pedro-acviana/Projeto-de-Controle-Digital} (pasta
 \texttt{proj2cdig}). Vídeo: \pendente{link}.

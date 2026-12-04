@@ -7,7 +7,9 @@ Situação (03/12, 17h): Etapas 0, 1, 2b e **2c feitas**. O teste de resíduo (2
 ±1,0 °C com o observador; o projeto mudou (faixa **750..950** como padrão e observador com o oscilador em 0,9), a placa
 foi regravada e o teste de confirmação (2c) mediu **±0,09 °C** com `b 1` (limite 0,3): Etapas 3 e 4 liberadas.
 **2d feita** (18h09): o observador do professor (fator 6) empata na parte periódica (±0,09 °C), mas a média de Tp deriva
-±0,35 °C e há períodos de ±0,48 °C. Falta a 2e (opcional) e restaurar o firmware antes da Etapa 3.
+±0,35 °C e há períodos de ±0,48 °C. **Firmware adotado regravado** (03/12, noite). Falta a 2e (opcional; se fizer, restaurar
+o firmware depois) e **conferir a alimentação do aquecedor** antes da Etapa 3 (na coleta das 20h47, u = 8400 por 38 min
+subiu Tp só 3 °C).
 
 **Ordem daqui para frente: 0 (regravar) → 2 (aquecimento) → 2c (teste de confirmação, ~1 h) → 2d e 2e (observadores
 do professor, ~45 min cada, regrava e depois restaura) → 3 (`b 1`, o principal) → 4 (`b 0`)**. Tempo: ~15 min +

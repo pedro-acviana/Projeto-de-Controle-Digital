@@ -1,5 +1,5 @@
 % Gerado pelo proj2cdig_m.m (seção 9). Não editar à mão: mudou o projeto, rode o .m de novo.
-% T_s = T_d/2 = 2.743 s; observador com polos 14x os polos-base.
+% T_s = T_d/2 = 2.743 s; observador com polos 14x os polos-base, oscilador com |z| = 0.9.
 
 % ---- Processo discreto (Euler na forma modal, atraso de 2 amostras na saída) ----
 \begin{equation}
@@ -53,8 +53,8 @@ A_o = \begin{bmatrix} A & B\,\begin{bmatrix} 1 & 0 \end{bmatrix} \\ 0 & \Phi_s \
 A_o = \begin{bmatrix} 0{,}9938 & 0 & 0 & 0 & 0{,}002201 & 0 \\ 0 & 0{,}9163 & 0 & 0 & 0{,}002201 & 0 \\ 0{,}001834 & 0{,}05897 & 0 & 0 & 0 & 0 \\ 0 & 0 & 1 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0 & 1{,}968 & -1 \\ 0 & 0 & 0 & 0 & 1 & 0 \end{bmatrix}
 \end{equation}
 \begin{equation}
-L = \begin{bmatrix} 1258 & 18{,}97 & 2{,}628 & 1{,}817 & 6533 & 6296 \end{bmatrix}^T
+L = \begin{bmatrix} 39{,}25 & 2{,}073 & 0{,}2312 & -0{,}1969 & 92{,}15 & 118{,}4 \end{bmatrix}^T
 \end{equation}
 \begin{equation}
-\mathrm{eig}(A_o - L\,C_o) = \{0{,}9168,\; 0{,}8873,\; 0{,}3098,\; -0{,}121 + j0{,}1464,\; -0{,}121 - j0{,}1464,\; 0{,}19\}
+\mathrm{eig}(A_o - L\,C_o) = \{0{,}9168,\; 0{,}8857 + j0{,}1596,\; 0{,}8857 - j0{,}1596,\; 0{,}8873,\; 0{,}3098,\; 0{,}19\}
 \end{equation}

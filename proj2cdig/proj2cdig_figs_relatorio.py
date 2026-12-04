@@ -3,7 +3,11 @@
 Usa as mesmas contas do proj2cdig_sim.py (que replica as seções 2 a 4 do proj2cdig_m.m) e grava em
 ../relatorios/proj2cdig_relatorio/figs/:
   proj2cdig_yr_polos.pdf        resposta Y/R ao degrau (tr, Mp, ts) e mapa de polos (controlador e observador)
-  proj2cdig_freq_pert.pdf       |Y/D| em frequência: malha aberta, malha fechada sem e com observador; ω0, 3ω0, 5ω0
+  proj2cdig_freq_pert.pdf       |Y/D| em frequência: malha aberta, malha fechada sem e com observador (adotado e regra
+                                do professor); ω0, 2ω0, 3ω0, 5ω0
+  proj2cdig_harmonicas.pdf      harmônicas de Tp: malha aberta medida × triangular ideal; b 1 medido × previsto (03/12)
+  proj2cdig_testes_mf.pdf       testes em malha fechada de 03/12: faixa 577..1023 (projeto antigo) e 750..950 (novo)
+  proj2cdig_triangular_ma.pdf   triangular em malha aberta (03/12, madrugada): Tp e w
 Também imprime os números citados no texto (ganhos em ω0, 3ω0, 5ω0 e resíduo previsto da triangular).
 
 Uso:  python proj2cdig_figs_relatorio.py [--fator 14]
@@ -92,18 +96,24 @@ def main():
     Gma = resp_freq(A, B, C, w, Ts) / S.Kp                    # °C por °C de efeito estático da perturbação
     H0 = resp_freq(*malha_fechada(P, OS, 0), w, Ts) / S.Kp
     H1 = resp_freq(*malha_fechada(P, OS, 1), w, Ts) / S.Kp
-    fig, ax = plt.subplots(figsize=(3.4, 1.95))
+    OP = S.observador(P, a.fator, False, sp, r_osc=None)      # regra do professor (oscilador rápido)
+    H1p = resp_freq(*malha_fechada(P, OP, 1), w, Ts) / S.Kp
+    fig, ax = plt.subplots(figsize=(3.4, 2.45))
     ax.loglog(w, np.abs(Gma), color=COR['ma'], ls='--', label='malha aberta')
     ax.loglog(w, np.abs(H0), color=COR['b0'], label='malha fechada, sem observador (b 0)')
-    ax.loglog(w, np.abs(H1), color=COR['b1'], label='malha fechada, com observador (b 1)')
-    for k, lab, ha in ((1, r'$\omega_0$', 'center'), (3, r'$3\omega_0$', 'right'), (5, r'$5\omega_0$', 'left')):
+    ax.loglog(w, np.abs(H1p), color=COR['b1'], lw=0.7, ls=(0, (3, 1.5)),
+              label='com observador, regra do professor')
+    ax.loglog(w, np.abs(H1), color=COR['b1'], label='com observador, adotado (b 1)')
+    for k, lab in ((1, r'$\omega_0$'), (2, r'$2\omega_0$'), (3, r'$3\omega_0$'), (5, r'$5\omega_0$')):
         ax.axvline(k * S.w0, color='0.5', lw=0.5, ls=':')
-        ax.text(k * S.w0, 3.4, lab, fontsize=6.5, color='0.3', ha=ha, va='bottom')
+        ax.text(k * S.w0 * 0.97, 1.3e-4, lab, fontsize=5.5, color='0.3', ha='right', va='bottom', rotation=90)
     ax.set_xlim(w[0], w[-1]); ax.set_ylim(1e-4, 3)
     ax.set_xlabel(r'$\omega$ [rad/s]'); ax.set_ylabel(r'$|Y/D|\,/\,K_p$')
-    ax.legend(loc='lower left', fontsize=6, framealpha=0.9)
+    ax.legend(loc='upper center', bbox_to_anchor=(0.45, -0.28), fontsize=5.6, ncol=2, frameon=False,
+              columnspacing=0.8, handlelength=1.8)
     fig.tight_layout()
     fig.savefig(SAIDA / 'proj2cdig_freq_pert.pdf')
+    figuras_bancada(P, OS, OP, Ts)
 
     def em(H, wk):
         return float(np.abs(np.interp(wk, w, np.abs(H))))
@@ -119,6 +129,85 @@ def main():
             print(f'AMP_W = {AW}: {nome:13s} harmônicas 1,3,5,7 -> ' + ', '.join(f'{h:.3f}' for h in harm)
                   + f'   soma {sum(harm):.3f} °C')
     print('figuras em', SAIDA)
+
+
+def figuras_bancada(P, OS, OP, Ts):
+    """Figuras com os CSVs de 03/12 (malha aberta, teste de resíduo e teste de confirmação)."""
+    import proj2cdig_harmonicas as Hm
+    dados = Path(__file__).resolve().parent / 'dados'
+    conf = dados / 'proj2cdig_teste_confirmacao_2026-12-03_16-29-04.csv'
+    if not (Hm.MA.exists() and Hm.TESTE.exists() and conf.exists()):
+        print('(CSVs de 03/12 ausentes: figuras de bancada puladas)')
+        return
+    wk = np.arange(1, Hm.NH + 1) * S.w0
+    G = resp_freq(P['A'], P['B'], P['C'], wk, Ts)
+    H1p = resp_freq(*malha_fechada(P, OP, 1), wk, Ts)
+    t, y, hh = Hm.le(Hm.MA)
+    Cma, _, _ = Hm.harmonicas(t, y, hh, '03:11:18', '99:99:99', 2)
+    t2, y2, hh2 = Hm.le(Hm.TESTE)
+    Cb1, _, _ = Hm.harmonicas(t2, y2, hh2, '12:08:37', '12:33:22', 5)
+    tri = np.array([abs(Cma[0]) / k ** 2 * abs(G[k - 1] / G[0]) if k % 2 else 0 for k in range(1, 6)])
+
+    # ---------- Figura 3: harmônicas ----------
+    k = np.arange(1, 6)
+    fig, ax = plt.subplots(1, 2, figsize=(3.4, 1.7), sharey=False)
+    lw = 0.38
+    ax[0].bar(k - lw / 2, abs(Cma[:5]), lw, color=COR['ma'], label='medido')
+    ax[0].bar(k + lw / 2, tri, lw, color='none', edgecolor='k', lw=0.6, label='triangular ideal')
+    ax[0].set_title('malha aberta', fontsize=7); ax[0].set_ylabel('amplitude em $T_p$ [°C]')
+    ax[1].bar(k - lw / 2, abs(Cb1[:5]), lw, color=COR['b1'], label='medido')
+    ax[1].bar(k + lw / 2, abs((Cma * H1p / G)[:5]), lw, color='none', edgecolor=COR['b1'], lw=0.6, label='previsto')
+    ax[1].set_title('malha fechada, $b$ 1 (regra do prof.)', fontsize=7)
+    for a_ in ax:
+        a_.set_xticks(k); a_.set_xticklabels([f'{i}$\\omega_0$' if i > 1 else '$\\omega_0$' for i in k], fontsize=6)
+        a_.legend(fontsize=5.5, frameon=False); a_.grid(axis='x', visible=False)
+    fig.tight_layout(w_pad=0.5)
+    fig.savefig(SAIDA / 'proj2cdig_harmonicas.pdf')
+
+    # ---------- Figura 4: testes em malha fechada ----------
+    def trecho(arq, a, b, n_per):
+        tt, yy, hhh = Hm.le(arq)
+        i0, i1 = np.searchsorted(hhh, a), np.searchsorted(hhh, b)
+        T, Y = tt[i0:i1], yy[i0:i1]
+        T0 = T[-1] - n_per * 2 * np.pi / S.w0
+        s = T >= T0
+        return (T[s] - T0) / 60, Y[s] - 50
+    fig, ax = plt.subplots(2, 1, figsize=(3.4, 2.6), sharex=True)
+    for arq, a, b, cor, lab in ((Hm.TESTE, '12:33:22', '12:47:36', COR['b0'], '$b$ 0'),
+                                (Hm.TESTE, '12:08:37', '12:33:22', COR['b1'], '$b$ 1 (regra do professor)')):
+        T, Y = trecho(arq, a, b, 6)
+        ax[0].plot(T, Y, color=cor, lw=0.7, label=lab)
+    ax[0].set_title('cooler 577..1023 (03/12, 11h31)', fontsize=7)
+    for arq, a, b, cor, lab in ((conf, '17:02:31', '17:10:45', COR['b0'], '$b$ 0'),
+                                (conf, '16:46:00', '17:02:14', COR['b1'], '$b$ 1 (adotado)')):
+        T, Y = trecho(arq, a, b, 5 if lab == '$b$ 0' else 6)
+        ax[1].plot(T, Y, color=cor, lw=0.7, label=lab)
+    ax[1].set_title('cooler 750..950, observador adotado (03/12, 16h29)', fontsize=7)
+    for a_ in ax:
+        a_.axhspan(-0.3, 0.3, color='0.85', zorder=0)
+        a_.set_ylabel('$T_p - 50$ [°C]'); a_.legend(fontsize=5.5, loc='lower right', ncol=2, framealpha=0.85)
+    ax[0].set_ylim(-9, 8); ax[1].set_ylim(-3.2, 2.6); ax[1].set_xlim(0, 6 * 2 * np.pi / S.w0 / 60)
+    ax[1].set_xlabel('t [min] (últimos períodos de cada trecho)')
+    fig.tight_layout(h_pad=0.4)
+    fig.savefig(SAIDA / 'proj2cdig_testes_mf.pdf')
+
+    # ---------- Figura 5: triangular em malha aberta ----------
+    import csv as _csv
+    r = list(_csv.DictReader(open(Hm.MA)))
+    tm = np.array([float(x['pc_time']) for x in r]); tm = (tm - tm[0]) / 60
+    tp = np.array([float(x['tp']) for x in r]); wv = np.array([float(x['w']) for x in r])
+    tp30 = np.convolve(tp, np.ones(30) / 30, 'same')
+    fig, ax = plt.subplots(2, 1, figsize=(3.4, 2.3), sharex=True, gridspec_kw={'height_ratios': [1.6, 1]})
+    ax[0].plot(tm, tp, color='#e6a0a0', lw=0.4)
+    ax[0].plot(tm[15:-15], tp30[15:-15], color='#8b0000', lw=0.9)
+    ax[0].set_ylabel('$T_p$ [°C]'); ax[0].set_ylim(42, 55)
+    ax[1].plot(tm, wv, color='#2a9d8f', lw=0.6); ax[1].set_ylabel('$w$'); ax[1].set_xlabel('t [min]')
+    ax[1].set_ylim(0, 1100); ax[1].set_xlim(0, tm[-1])
+    for x0, x1, lab in ((13, 32, '800..1020'), (32, 51, '777..1023'), (51, 68, '677..1023'), (71, tm[-1], '577..1023')):
+        ax[1].text((x0 + x1) / 2, 150, lab, fontsize=5.5, ha='center', color='0.25')
+    ax[0].text(1, 53.6, '$u$ = 9800, $T_a$ ≈ 30 °C', fontsize=6, color='0.25')
+    fig.tight_layout(h_pad=0.3)
+    fig.savefig(SAIDA / 'proj2cdig_triangular_ma.pdf')
 
 
 if __name__ == '__main__':
