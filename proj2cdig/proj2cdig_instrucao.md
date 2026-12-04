@@ -6,10 +6,12 @@ O porquê de cada coisa está no `proj2cdig_plano.md`.
 Situação (03/12, 17h): Etapas 0, 1, 2b e **2c feitas**. O teste de resíduo (2b) mostrou que a faixa 577..1023 deixa
 ±1,0 °C com o observador; o projeto mudou (faixa **750..950** como padrão e observador com o oscilador em 0,9), a placa
 foi regravada e o teste de confirmação (2c) mediu **±0,09 °C** com `b 1` (limite 0,3): Etapas 3 e 4 liberadas.
+**2d feita** (18h09): o observador do professor (fator 6) empata na parte periódica (±0,09 °C), mas a média de Tp deriva
+±0,35 °C e há períodos de ±0,48 °C. Falta a 2e (opcional) e restaurar o firmware antes da Etapa 3.
 
-**Ordem daqui para frente: 0 (regravar) → 2 (aquecimento) → 2c (teste de confirmação, ~1 h) → 2d (observador do
-professor, ~45 min, regrava e depois restaura) → 3 (`b 1`, o principal) → 4 (`b 0`)**. Tempo: ~15 min + 30 min +
-65 min + 45 min + 2 × 70 min.
+**Ordem daqui para frente: 0 (regravar) → 2 (aquecimento) → 2c (teste de confirmação, ~1 h) → 2d e 2e (observadores
+do professor, ~45 min cada, regrava e depois restaura) → 3 (`b 1`, o principal) → 4 (`b 0`)**. Tempo: ~15 min +
+30 min + 65 min + 2 × 45 min + 2 × 70 min.
 
 Observador (comando `b`, aparece na coluna `obs` do CSV): **`b 0`** sem compensação, **`b 1`** só senoide
 (**padrão ao ligar a placa**, o do roteiro), **`b 2`** degrau + senoide (extra, seção 4.8 do plano).
@@ -176,7 +178,30 @@ Tudo no mesmo terminal (comandos digitados + Enter):
 
 ---
 
-## Etapa 2d — Observador do professor (fator 6, regra pura) na faixa 750..950 (~45 min) — comparação
+## Etapa 2d — Observador do professor (fator 6, regra pura) na faixa 750..950 (~45 min) — FEITA em 03/12 (17h33–18h09)
+
+CSV `dados\proj2cdig_teste_obs_professor_2026-12-03_17-33-29.csv` (partida a frio, sem o passo 2d.3b; `wt` de 17h42m30
+a 18h09m18, 10–11 períodos analisados depois de descartar 8–10 min). Comparação com a 2c (fator 14 + oscilador 0,9):
+
+| Medida | 2c (14 + 0,9) | 2d (fator 6, professor) | Previsão 2d |
+|---|---|---|---|
+| Resíduo periódico (ajuste de harmônicas) | ±0,09 °C | **±0,09 °C** | ±0,29 °C |
+| Fundamental; 2ª/3ª/4ª | 0,003; 0,028/0,064/0,006 °C | 0,003–0,007; 0,013/0,069/0,011 °C | — |
+| Parte não periódica (σ do que sobra do ajuste) | 0,09 °C (≈ ruído) | **0,21 °C** | — |
+| Média de Tp em janelas de 1 período | ±0,06 °C | **±0,35 °C** (deriva lenta, ciclos de vários minutos) | — |
+| Pico a pico/2 por período | 0,16–0,24 °C (mediana 0,20) | **0,09–0,48 °C** (mediana 0,23) | — |
+| Faixa total de Tp | 49,75–50,37 °C | 49,23–50,60 °C | — |
+| u (σ / máximo) | 520 / 13964 | 650 / 14791 | — |
+| Entrada do cooler | queda até 49,2 °C, volta em ~3 min | queda até 48,6 °C, volta em ~7 min | — |
+
+Leitura: nesta faixa a parte periódica empata (as harmônicas são pequenas e o oscilador rápido do professor não as
+amplificou como previsto). A diferença é a **deriva lenta** da média (Ta estável, 27,74–27,83 °C: não é o ambiente):
+hipótese, os polos reais lentos do observador com fator 6 (0,95 e 0,963, τ 53 e 73 s) demoram a separar o efeito
+médio do cooler da senoide e jogam a diferença no canal I. Com ela, a 2d tem períodos de até ±0,48 °C, ou seja,
+**não cumpre o 0,3 °C de forma consistente**; a 2c cumpre em todos os períodos. A 2e (fator 14 com oscilador 0,19)
+separa se a deriva é do fator ou do oscilador.
+
+Roteiro usado (com as correções aprendidas: 2d.3b e `wt` de 25 min):
 
 Mede na bancada a alternativa "pura" do professor, para o relatório: **fator 6** e o par do oscilador também em
 6 × o par do controlador (`OBS_FATOR = 6`, `OBS_R_OSC = []` no `.m`). Polos: 4 reais em 0,605, 0,950, 0,963 e
@@ -184,17 +209,22 @@ Mede na bancada a alternativa "pura" do professor, para o relatório: **fator 6*
 O gravado (Etapa 2c) é fator 14 + oscilador em 0,9. **Previsão: ±0,29 °C** (contra ±0,23 °C do gravado e ±0,37 °C
 da regra do professor com fator 14). Só muda o observador `b 1` (L1..L6); K, Ki e Nb são os mesmos.
 
-**Fazer logo depois da 2c**, com a placa ainda quente. A edição é feita **só na cópia `C:\cdig\fw2`**: o repositório
-continua com o projeto adotado, e o passo 2d.6 restaura a cópia.
+**Fazer logo depois da 2c**, com a placa ainda quente. Grava-se da pasta `proj2cdig\firmware` do repositório (ou da
+cópia `C:\cdig\fw2`, se o caminho longo der erro): **não fazer commit do `proj2cdig_config.h` com esses L**; o passo
+2d.6 (ou 2e.6) restaura.
+
+Terminal do ESP-IDF: atalho "ESP-IDF 6.1 PowerShell", ou num PowerShell comum `conda deactivate` e
+`. C:\Espressif\tools\Microsoft.v6.1.PowerShell_profile.ps1` (sem isso, `idf.py` não é reconhecido).
 
 | Passo | O quê | Gatilho / o que olhar |
 |---|---|---|
-| 2d.1 | Ctrl+C no logger da 2c (se ainda aberto). Abrir `C:\cdig\fw2\main\proj2cdig_config.h` e trocar **só** as 6 linhas `OBS_L1`..`OBS_L6` pelas de baixo | salvar o arquivo |
-| 2d.2 | No terminal do ESP-IDF: `cd C:\cdig\fw2` e `idf.py -p COMx flash` | `Hard resetting via RTS pin...`. **A placa reinicia em IDLE (u = 0) e começa a esfriar**: ir direto ao 2d.3 |
+| 2d.1 | Ctrl+C no logger da 2c (se ainda aberto). Em `firmware\main\proj2cdig_config.h`, trocar **só** as 6 linhas `OBS_L1`..`OBS_L6` pelas de baixo | salvar o arquivo |
+| 2d.2 | No terminal do ESP-IDF, na pasta `firmware`: `idf.py -p COMx flash` | `Hard resetting via RTS pin...`. **A placa reinicia em IDLE (u = 0) e começa a esfriar**: ir direto ao 2d.3 |
 | 2d.3 | `python proj2cdig_logger.py COMx --tag teste_obs_professor --cmd "b 1" --cmd "n 50"` | banner `cooler 750..950`; `#ESTADO modo=OBS ... obs=1(so senoide)`; **ESTÁVEL** em 50 °C (5–15 min, depende de quanto esfriou) |
-| 2d.4 | `wt` | **20 min** (~12 períodos). Previsão: **±0,29 °C** |
-| 2d.5 | `w0` e Ctrl+C | subir o CSV `dados\proj2cdig_teste_obs_professor_*.csv` |
-| 2d.6 | **Restaurar o firmware adotado**: o `robocopy` da Etapa 0 (passo 1, sobrescreve a cópia) e `idf.py -p COMx flash` | **obrigatório antes da Etapa 3**. O `#ESTADO` não mostra os L, então não dá para conferir pelo logger: não pule este passo |
+| 2d.3b | `n 50` **de novo**, depois do ESTÁVEL | reinicia o observador com estados zerados no u e no Tp atuais (sem solavanco). Sem isso, a partida a frio (u0 = 0) deixa o observador com d̂ ≈ 3000 parado e o `wt` começa com ele fora do equilíbrio (aconteceu na 2d de 03/12). Esperar ~2 min |
+| 2d.4 | `wt` | **25 min** (~15 períodos; a entrada do cooler é mais lenta com fator 6). Previsão: **±0,29 °C** |
+| 2d.5 | `w0` e Ctrl+C | CSV `dados\proj2cdig_teste_obs_professor_*.csv` |
+| 2d.6 | Se for fazer a 2e: ir direto ao 2e.1. Senão, **restaurar o firmware adotado**: `git restore proj2cdig/firmware/main/proj2cdig_config.h` (ou o `robocopy` da Etapa 0, se gravou da cópia) e `idf.py -p COMx flash` | **obrigatório antes da Etapa 3**. O `#ESTADO` não mostra os L, então não dá para conferir pelo logger: não pule este passo |
 
 Linhas do passo 2d.1 (fator 6, regra do professor; conferidas reproduzindo os L atuais e os antigos com 6 dígitos):
 
@@ -211,6 +241,47 @@ Linhas do passo 2d.1 (fator 6, regra do professor; conferidas reproduzindo os L 
 |---|---|---|
 | Resíduo total com `b 1`, fator 6 puro | ±0,29 °C | comparar com o medido na 2c: a diferença entre os dois é o argumento do relatório para o oscilador em 0,9 (ou para ficar com o do professor, se der parecido) |
 | Fundamental | ≈ 0 | o observador do professor também cancela a fundamental, e mais rápido |
+
+---
+
+## Etapa 2e — Regra do professor com fator 14 (oscilador em |z| ≈ 0,19) na faixa 750..950 (~45 min) — comparação
+
+É o **mesmo observador do teste de resíduo (Etapa 2b, 03/12 às 11h31)**, que lá deu ±1,05 °C na faixa 577..1023, agora
+na faixa **750..950**. Com ele, a comparação fica isolada, uma variável por vez:
+
+| Comparação | Testes | Só muda |
+|---|---|---|
+| efeito da faixa do cooler | 2b (`b 1`) × **2e** | faixa 577..1023 → 750..950 |
+| efeito do oscilador em 0,9 | **2e** × 2c | par do oscilador 0,19 → 0,9 (fator 14 nos dois) |
+| efeito do fator (regra do professor) | **2e** × 2d | fator 14 → 6 |
+
+Polos (fator 14, `OBS_R_OSC = []`): 4 reais em 0,917, 0,887, 0,310 e 0,190 e o par do oscilador em −0,121 ± j0,146
+(módulo 0,190). **Previsão: ±0,37 °C** (acima do limite de 0,3). Só muda o observador `b 1` (L1..L6).
+
+| Passo | O quê | Gatilho / o que olhar |
+|---|---|---|
+| 2e.1 | Ctrl+C no logger da 2d (se aberto). Em `firmware\main\proj2cdig_config.h`, trocar **só** as 6 linhas `OBS_L1`..`OBS_L6` pelas de baixo | salvar o arquivo |
+| 2e.2 | No terminal do ESP-IDF, na pasta `firmware`: `idf.py -p COMx flash` | `Hard resetting via RTS pin...`; placa em IDLE, esfriando: ir direto ao 2e.3 |
+| 2e.3 | `python proj2cdig_logger.py COMx --tag teste_obs_prof14 --cmd "b 1" --cmd "n 50"` | `#ESTADO modo=OBS ... obs=1(so senoide)`; **ESTÁVEL** em 50 °C |
+| 2e.3b | `n 50` **de novo** | reinicia o observador perto do equilíbrio (ver 2d.3b). Esperar ~2 min |
+| 2e.4 | `wt` | **20 min** (~12 períodos). Previsão: **±0,37 °C** |
+| 2e.5 | `w0` e Ctrl+C | CSV `dados\proj2cdig_teste_obs_prof14_*.csv` |
+| 2e.6 | **Restaurar o firmware adotado**: `git restore proj2cdig/firmware/main/proj2cdig_config.h` (ou o `robocopy` da Etapa 0, se gravou da cópia) e `idf.py -p COMx flash` | **obrigatório antes da Etapa 3**: o logger não mostra os L |
+
+Linhas do passo 2e.1 (as do firmware até 03/12 de manhã, commit 3dfa8be):
+
+```
+#define OBS_L1             1258.2597f
+#define OBS_L2             18.971288f
+#define OBS_L3             2.6276324f
+#define OBS_L4             1.8165936f
+#define OBS_L5             6532.526f
+#define OBS_L6             6295.8939f
+```
+
+| Medida (eu faço com o CSV) | Previsão | Leitura |
+|---|---|---|
+| Resíduo total com `b 1` | ±0,37 °C | contra o ±0,09 °C da 2c: o ganho do oscilador em 0,9 isolado, com o mesmo fator e a mesma faixa |
 
 ---
 
