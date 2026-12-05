@@ -1,0 +1,13 @@
+18:06:13 #ESTADO modo=OPEN ref=50.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]
+18:06:24 #ESTADO modo=OPEN ref=50.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]
+18:07:48 #ESTADO modo=OPEN ref=50.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]
+18:08:31 #ESTADO modo=OPEN ref=50.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]
+18:12:46 #ESTADO modo=OPEN ref=50.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]
+18:23:18 #? comando desconhecido: 6350 (h = ajuda)
+18:23:24 #ESTADO modo=OPEN ref=50.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]
+18:26:52 #ESTADO modo=OPEN ref=50.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]
+18:38:27 #ESTADO modo=OPEN ref=50.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=1 ens=0 wp=[850 100 900]
+18:47:04 [descartada] D,3944.589,1211,OPEN,6300,900,44
+18:47:04 .688,28.193,nan,1,nan,0
+19:01:29 #ESTADO modo=OPEN ref=50.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=3 ens=0 wp=[850 100 900]
+19:49:49 #ESTADO modo=IDLE ref=50.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]

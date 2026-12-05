@@ -19,11 +19,11 @@ clear; close all; clc
 
 %% 0. Parâmetros do grupo  <<< TROQUE AQUI >>>
 GRUPO = 2;                    % grupo 2: PO 50 °C, Mp 10 %, Tp 25 s, w0 0,065
-ARQ_PRBS = 'outputs/E/proj1cdig_coleta_2026-11-12_02-49-21.csv';
+ARQ_PRBS = 'outputs/Z/proj2cdig_prbs2_2026-12-05_04-03-23.csv';
 ARQ_MF   = '';                % CSV do ensaio em malha fechada (seção 9), '' para pular
 Sat      = 21000;             % = U_MAX do firmware (3 × 150 Ω a 12 V: 32 % de 65535, 0,31 W por resistor)
 ABRIR_SISOTOOL = false;       % true para abrir o Control System Designer nas seções 5 e 6
-U0_MEDIDO = 10200;            % u que deixou Tp estável no P.O. (Etapa F, 20/10, sem isopor)
+U0_MEDIDO = 6300;            % u que deixou Tp estável no P.O. (Etapa F, 20/10, sem isopor)
 
 g      = mod(GRUPO-1, 10) + 1;
 tabW0  = [0.065 0.065 0.065 0.065 0.065 0.098 0.098 0.098 0.098 0.098];

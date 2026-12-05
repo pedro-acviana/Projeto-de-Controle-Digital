@@ -1,0 +1,29 @@
+04:03:24 #ESTADO modo=IDLE ref=50.00 K=1854.8462 z0=0.92680 aw=1 obs=1(so senoide) prbs=[10200 2100 60 2000] wmode=0 ens=0 wp=[850 100 900]
+04:03:24 #PRBS u0=6300 du=2000 duracao_bit=60 s tempo_aquecimento=2000 s, duracao total 9.07 h
+04:03:24 #ESTADO modo=PRBS ref=50.00 K=1854.8462 z0=0.92680 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]
+04:22:47 [descartada] D,3394.385,1162,PRBS,6300,0,50.8
+04:22:47 14,28.470,nan,1,nan,0
+06:04:43 [descartada] D,9510.385,7278,PRBS,4300,0,46.5
+06:04:43 88,28.404,nan,1,nan,0
+07:06:23 [descartada] D,13210.385,10978,PRBS,8300,0,55
+07:06:23 .765,28.337,nan,1,nan,0
+08:00:14 [descartada] D,16441.385,14209,PRBS,8300,0,52
+08:00:14 .375,28.250,nan,1,nan,0
+08:20:47 [descartada] D,17674.385,15442,PRBS,4300,0,47
+08:20:47 .441,28.263,nan,1,nan,0
+08:21:38 [descartada] D,17725.385,15493,PRBS,4300,0,46
+08:21:38 .037,28.238,nan,1,nan,0
+09:25:06 [descartada] D,21533.385,19301,PRBS,4300,0,46
+09:25:06 .163,28.349,nan,1,nan,0
+10:14:47 [descartada] D,24514.385,22282,PRBS,8300,0,47
+10:14:47 .010,28.280,nan,1,nan,0
+12:07:00 [descartada] D,31247.385,29015,PRBS,4300,0,46
+12:07:00 .865,28.323,nan,1,nan,0
+12:23:35 [descartada] D,32242.385,30010,PRBS,8300,0,56
+12:23:35 .443,28.310,nan,1,nan,0
+12:39:56 [descartada] D,33223.385,30991,PRBS,4300,0,53
+12:39:56 .214,28.255,nan,1,nan,0
+12:54:48 [descartada] D,34115.385,31883,PRBS,4300,0,45
+12:54:48 .314,28.279,nan,1,nan,0
+13:07:45 #PRBS concluido em k=32660
+13:12:17 #ESTADO modo=IDLE ref=50.00 K=1854.8462 z0=0.92680 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]

@@ -27,8 +27,8 @@
 clear; close all; clc
 
 %% 0. Parâmetros  <<< TROQUE AQUI >>>
-ARQ_MODELO = '../proj1cdig/outputs/E/modelo_identificado.mat';
-ARQ_PRBS   = '../proj1cdig/outputs/E/proj1cdig_coleta_2026-11-12_02-49-21.csv';   % só para Ta
+ARQ_MODELO = '../proj1cdig/outputs/Z/modelo_identificado.mat';
+ARQ_PRBS   = '../proj1cdig/outputs/Z/proj2cdig_prbs2_2026-12-05_04-03-23.csv';   % só para Ta
 
 PO   = 50;          % ponto de operação [°C]
 MP   = 10;          % sobrepasso desejado [%]           (grupo 2)
@@ -37,7 +37,7 @@ TS_MAX = 100;       % tempo de acomodação (2 %) máximo [s]
 w0   = 0.065;       % frequência da perturbação [rad/s] (período 96,7 s)
 umax = 21000;       % = U_MAX do firmware [contagens de 16 bits]
 umin = 0;
-U0_MEDIDO = 8000;   % u com Tp parado em 50 °C no modo OBS (teste de resíduo, 03/12, Ta 30,5 °C);
+U0_MEDIDO = 6300;   % u com Tp parado em 50 °C no modo OBS (teste de resíduo, 03/12, Ta 30,5 °C);
                     % só aparece no fprintf da seção 1
 
 % Perturbação W: em °C equivalentes na entrada (W constante = w °C desloca Tp em w °C em regime;
@@ -45,22 +45,22 @@ U0_MEDIDO = 8000;   % u com Tp parado em 50 °C no modo OBS (teste de resíduo, 
 % Fase 0 (29/11/2026, malha aberta a ~50 °C): wc 900 derruba Tp 5,6 °C em regime → AMP_DC = 5,6.
 % AMP_W: amplitude da TRIANGULAR em W. Se o cooler em "wt" causa ±a °C em Tp em malha aberta,
 % AMP_W ≈ a / (0,81·|Gn(j·w0)|) (0,81 = 8/π², fundamental da triangular; a seção 2 imprime |Gn(j·w0)|).
-AMP_W  = 1.55;      % faixa 750..950 (wp 850 100, padrão do firmware desde 03/12): fundamental de Tp de
+AMP_W  = 1.05;      % faixa 750..950 (wp 850 100, padrão do firmware desde 03/12): fundamental de Tp de
                     % ±0,39 °C em malha aberta (deduzida do teste de resíduo com b 0, onde a malha amplifica 4,7×).
                     % A faixa 577..1023 (AMP_W 6,5) foi descartada: o cooler não é linear nela e as harmônicas
                     % (2ª a 4ª, ~15 %) deixavam ±1,0 °C de resíduo (medido). Ver proj2cdig_harmonicas.py.
-AMP_DC = 5.6;       % degrau constante de W a partir de 1000 s [°C] (wc 900, Fase 0)
-RUIDO  = 0.05;      % desvio-padrão do ruído de Tp [°C] (Fase 0: 0,06; 0,075 com o cooler girando)
+AMP_DC = 5.75;       % degrau constante de W a partir de 1000 s [°C] (wc 900, Fase 0)
+RUIDO  = 0.09;      % desvio-padrão do ruído de Tp [°C] (Fase 0: 0,06; 0,075 com o cooler girando)
 
 OBS_FATOR   = 14;          % polos do observador = OBS_FATOR × polos-base (seção 4). Professor: 6;
                            % 14 saiu da tabela de compromisso da seção 6 (plano, 4.9)
-OBS_R_OSC   = 0.19;        % módulo do par do OSCILADOR do observador, em z = r·e^(±j·w0·Ts) (seção 4).
+OBS_R_OSC   = 0.95;        % módulo do par do OSCILADOR do observador, em z = r·e^(±j·w0·Ts) (seção 4).
                            % [] = regra do professor (fator × par do controlador, |z| ≈ 0,19). Com 0,9 o
                            % gerador converge em ~26 s, amplifica menos as harmônicas do cooler (2ω0..4ω0)
                            % e passa 4× menos ruído a u (plano, 5.1)
 OBS_FATORES = [6 10 14 18];   % fatores comparados na tabela da seção 6
 SALVAR_FIG  = true;        % grava as figuras em DIR_OUT
-DIR_OUT     = 'outputs/B'; % figuras e .tex gerados por este script
+DIR_OUT     = 'outputs/C'; % figuras e .tex gerados por este script
 
 %% 1. Modelo identificado no Prj1 (PRBS de 12/11/2026)
 %                    1 + Tz s

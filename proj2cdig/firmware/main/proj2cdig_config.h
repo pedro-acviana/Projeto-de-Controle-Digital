@@ -74,8 +74,8 @@
 #define COOLER_CONST       900    /* perturbação constante: ΔTp ≈ −5,6 °C, ~2550 contagens de u */
 
 /* ---------------- Identificação (PRBS) ---------------- */
-#define PRBS_DEFAULT_U0    10200  /* u0 medido na Etapa F (20/10, sem isopor): Tp ≈ 49,8 °C (15,6 % de duty) */
-#define PRBS_DEFAULT_DU    2100   /* ±5 °C em regime (ganho local ~0,0025); coleta de 20–21/10: 45,9–56,1 °C */
+#define PRBS_DEFAULT_U0    6300  /* u0 medido na Etapa F (20/10, sem isopor): Tp ≈ 49,8 °C (15,6 % de duty) */
+#define PRBS_DEFAULT_DU    2000   /* ±5 °C em regime (ganho local ~0,0025); coleta de 20–21/10: 45,9–56,1 °C */
 #define PRBS_DEFAULT_BIT_S 60     /* duração de cada nível; LFSR de 9 bits → 2^9-1 = 511 bits = 8,5 h */
 #define PRBS_DEFAULT_T_AQUEC_S 2000 /* tempo em u0 antes do PRBS, para sair do ambiente e
                                        estabilizar no P.O. (= transit = 2000 do script do professor) */
@@ -85,9 +85,9 @@
  * sobre o modelo identificado sem isopor (Tp − Ta): Kp = 0,00320 °C/cont, Tz = 821,9 s,
  * Tp1 = 1553,9 s, Tp2 = 34,46 s, Td = 5,257 s (fit 86 %). LGR discreto (ZOH, atraso de 2 amostras)
  * + refino: Mp = 10,1 %, tp = 23,7 s em simulação. */
-#define CTRL_TS_MS         2743   /* Ts = Td/2 */
-#define PI_K               1854.8462f /* contagens/°C */
-#define PI_Z0              0.92680f
+#define CTRL_TS_MS         1387   /* Ts = Td/2 */
+#define PI_K               1273.8773f /* contagens/°C */
+#define PI_Z0              0.92773f
 
 /* ---------------- Ensaio do roteiro (passo 8, Figura 5) — comando "e" ----------------
  * Referência em onda quadrada entre P.O. e P.O. + ENSAIO_AMPL_C, meio período ENSAIO_MEIO_PERIODO_S.
@@ -115,38 +115,38 @@
  * (ζ 0,592, ωn 0,0731 rad/s → Mp 10 %, Tr 25 s no Y/R discreto) e 0. Observador (03/12/2026): 14 × os
  * polos-base do processo e par do oscilador em 0,9·e^(±j·w0·Ts) (OBS_R_OSC do .m), que amplifica menos as
  * harmônicas do cooler. Previsão com as harmônicas medidas (faixa 750..950): resíduo ±0,23 °C com b 1. */
-#define OBS_TS_MS          2743          /* Ts = Td/2 (= CTRL_TS_MS do Prj1) */
-#define OBS_TS_S           2.743f
+#define OBS_TS_MS          1387          /* Ts = Td/2 */
+#define OBS_TS_S           1.387f
 /* modelo discreto: x1' = A1 x1 + KP (u + d), x2' = A2 x2 + KP (u + d), x3' = C1 x1 + C2 x2, x4' = x3, y = x4 */
-#define OBS_A1             0.99379351f
-#define OBS_A2             0.91629371f
-#define OBS_C1             0.0018339508f
-#define OBS_C2             0.058972005f
-#define OBS_KP             0.0022005794f
+#define OBS_A1             0.99217639f
+#define OBS_A2             0.94896121f
+#define OBS_C1             0.0020662942f
+#define OBS_C2             0.037558938f
+#define OBS_KP             0.0030730266f
 /* gerador da senoide (forma do professor): s1' = 2cos(w0 Ts) s1 − s2, s2' = s1 */
-#define OBS_2COS           1.968295f
+#define OBS_2COS           1.9918834f
 /* controle: u = u0 + NB r + KI xi − (K1 x̂1 + K2 x̂2 + K3 x̂3 + K4 x̂4) − d̂,  xi(k+1) = xi + r − y */
-#define OBS_K1             (-9.3067681f)
-#define OBS_K2             (-333.42152f)
-#define OBS_K3             5442.801f
-#define OBS_K4             21.38571f
-#define OBS_KI             21.38571f
-#define OBS_NB             266.32787f
+#define OBS_K1             (-14.169758f)
+#define OBS_K2             (-270.89249f)
+#define OBS_K3             6923.5019f
+#define OBS_K4             3.976197f
+#define OBS_KI             3.976197f
+#define OBS_NB             79.910397f
 /* observador só senoide (b 1): estado [x1 x2 x3 x4 s1 s2], d = s1 */
-#define OBS_L1             654.16354f
-#define OBS_L2             14.669584f
-#define OBS_L3             1.6577546f
-#define OBS_L4             1.2006341f
-#define OBS_L5             3449.5403f
-#define OBS_L6             3400.8344f
+#define OBS_L1             43.653244f
+#define OBS_L2             0.34374863f
+#define OBS_L3             0.25462969f
+#define OBS_L4             (-0.64434409f)
+#define OBS_L5             56.925476f
+#define OBS_L6             56.655596f
 /* observador degrau + senoide (b 2, extra): estado [x1 x2 x3 x4 s0 s1 s2], d = s0 + s1, s0' = s0 */
-#define OBS_LD1            (-8140.3806f)
-#define OBS_LD2            296.16342f
-#define OBS_LD3            1.9266719f
-#define OBS_LD4            1.322834f
-#define OBS_LD5            11709.886f
-#define OBS_LD6            3261.8141f
-#define OBS_LD7            2797.5266f
+#define OBS_LD1            (-561.73014f)
+#define OBS_LD2            36.110574f
+#define OBS_LD3            0.30851477f
+#define OBS_LD4            (-0.49283504f)
+#define OBS_LD5            616.0239f
+#define OBS_LD6            51.887718f
+#define OBS_LD7            43.034002f
 
 #define OBS_MODO_PADRAO    1             /* b ao ligar a placa: 0 desligado, 1 só senoide, 2 degrau + senoide */
 
