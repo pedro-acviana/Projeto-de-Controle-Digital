@@ -27,7 +27,7 @@
 clear; close all; clc
 
 %% 0. Parâmetros  <<< TROQUE AQUI >>>
-ARQ_MODELO = '../proj1cdig/outputs/Z/modelo_identificado.mat';
+ARQ_MODELO = '../proj1cdig/outputs/Z/modelo_70_30.mat';   % 70/30 (05/12); o anterior (5/95) é modelo_identificado.mat
 ARQ_PRBS   = '../proj1cdig/outputs/Z/proj2cdig_prbs2_2026-12-05_04-03-23.csv';   % só para Ta
 
 PO   = 50;          % ponto de operação [°C]
@@ -54,7 +54,8 @@ RUIDO  = 0.09;      % desvio-padrão do ruído de Tp [°C] (Fase 0: 0,06; 0,075 
 
 OBS_FATOR   = 14;          % polos do observador = OBS_FATOR × polos-base (seção 4). Professor: 6;
                            % 14 saiu da tabela de compromisso da seção 6 (plano, 4.9)
-OBS_R_OSC   = 0.95;        % módulo do par do OSCILADOR do observador, em z = r·e^(±j·w0·Ts) (seção 4).
+OBS_R_OSC   = [];          % [] = regra do professor (06/12, modelo 70/30; com 0,95 o degrau do cooler oscilava −8/+13 °C).
+                           % Senão: módulo do par do OSCILADOR do observador, em z = r·e^(±j·w0·Ts) (seção 4).
                            % [] = regra do professor (fator × par do controlador, |z| ≈ 0,19). Com 0,9 o
                            % gerador converge em ~26 s, amplifica menos as harmônicas do cooler (2ω0..4ω0)
                            % e passa 4× menos ruído a u (plano, 5.1)
@@ -279,7 +280,7 @@ if isfile('Prj2CDig.slx')
             sim(mdl);
             if ~(aw_on && obs_on)
                 disp('  >> veja os scopes "Prj2CDig" e "Prj2_Ta_W" e digite dbcont para a próxima');
-                keyboard
+                dos keyboard
             end
         end
     end

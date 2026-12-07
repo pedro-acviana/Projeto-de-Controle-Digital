@@ -23,7 +23,7 @@ ARQ_PRBS = 'outputs/Z/proj2cdig_prbs2_2026-12-05_04-03-23.csv';
 ARQ_MF   = '';                % CSV do ensaio em malha fechada (seção 9), '' para pular
 Sat      = 21000;             % = U_MAX do firmware (3 × 150 Ω a 12 V: 32 % de 65535, 0,31 W por resistor)
 ABRIR_SISOTOOL = false;       % true para abrir o Control System Designer nas seções 5 e 6
-U0_MEDIDO = 6300;            % u que deixou Tp estável no P.O. (Etapa F, 20/10, sem isopor)
+U0_MEDIDO = 6300;            % centro do PRBS de 05/12: Tp ≈ 50,8 °C com Ta ≈ 28,5 °C
 
 g      = mod(GRUPO-1, 10) + 1;
 tabW0  = [0.065 0.065 0.065 0.065 0.065 0.098 0.098 0.098 0.098 0.098];
@@ -49,7 +49,7 @@ subplot(312); plot(tm/3600, tam); ylabel('Ta [°C]'); grid on
 subplot(313); plot(tm/3600, um); ylabel('u [cont.]'); xlabel('t [h]'); grid on
 
 %% 2. Identificação P2DZ (procest)
-transit = 1500;                                 % descarta o aquecimento até o P.O. (= warm_s)
+transit = 2000;                                 % descarta o aquecimento até o P.O. (= tempo_aquecimento do PRBS: 2000 s em 05/12)
 USAR_TP_MENOS_TA = true;                        % identifica Tp − Ta: tira a deriva da sala
                                                 % (ex.: queda de 0,7 °C em Ta às 6h40 da coleta)
 ui = um(transit:end);
@@ -59,14 +59,16 @@ uid = ui - mean(ui);  yid = yi - mean(yi);
 % Chute inicial e limites na faixa do roteiro. Sem eles o procest cai num mínimo local
 % (Tz = 0, Tp1 ~ 40 s, Td ~ 2 s, fit ~85 %) que perde a cauda lenta da resposta.
 ini = idproc('P2DZ');
-ini.Structure.Kp.Value  = 0.002;  ini.Structure.Kp.Minimum  = 0;
-ini.Structure.Tp1.Value = 300;    ini.Structure.Tp1.Minimum = 50;  ini.Structure.Tp1.Maximum = 2000;
-ini.Structure.Tp2.Value = 40;     ini.Structure.Tp2.Minimum = 5;   ini.Structure.Tp2.Maximum = 200;
-ini.Structure.Tz.Value  = 200;    ini.Structure.Tz.Minimum  = 0;   ini.Structure.Tz.Maximum  = 2000;
-ini.Structure.Td.Value  = 4;      ini.Structure.Td.Minimum  = 0;   ini.Structure.Td.Maximum  = 15;
+% Chute do sistema novo (05/12). Td com mínimo de 1,5 s: com mínimo 0 o procest caía em Td = 0
+% (Tp2 e Tz/Tp1 compensando o atraso, fit menor).  Bancada antiga: 0.002 / 300 / 40 / 200 / 4.
+ini.Structure.Kp.Value  = 0.003;  ini.Structure.Kp.Minimum  = 0;
+ini.Structure.Tp1.Value = 200;    ini.Structure.Tp1.Minimum = 50;  ini.Structure.Tp1.Maximum = 2000;
+ini.Structure.Tp2.Value = 27;     ini.Structure.Tp2.Minimum = 5;   ini.Structure.Tp2.Maximum = 200;
+ini.Structure.Tz.Value  = 160;    ini.Structure.Tz.Minimum  = 0;   ini.Structure.Tz.Maximum  = 2000;
+ini.Structure.Td.Value  = 2.8;    ini.Structure.Td.Minimum  = 1.5; ini.Structure.Td.Maximum  = 15;
 
 melhor = struct('fit', -Inf);
-for i = 1:19                                    % partições identificação/validação
+for i = 6                                    % partição fixa: 30 % validação (70 % identificação)
     len_id = ceil((100 - 5*i)/100 * numel(uid));
     data  = iddata(yid(1:len_id),   uid(1:len_id),   Ti);
     datav = iddata(yid(len_id:end), uid(len_id:end), Ti);
@@ -83,9 +85,11 @@ title(sprintf('Melhor partição: %d%% validação, fit %.2f %%', 5*melhor.i, me
 Kp = ge.Kp; Tz = ge.Tz; Tp1 = ge.Tp1; Tp2 = ge.Tp2; Td = ge.Td;
 if Tp2 > Tp1, [Tp1, Tp2] = deal(Tp2, Tp1); end   % Tp1 = polo lento (ambiente)
 fprintf('\nModelo: Kp=%.5f °C/cont  Tz=%.2f s  Tp1=%.2f s  Tp2=%.2f s  Td=%.3f s\n', Kp, Tz, Tp1, Tp2, Td);
-if Td < 3 || Td > 9
-    warning('Td = %.2f s fora da faixa esperada pelo roteiro (4–8 s). Confira ruído e fixação.', Td);
+if Td < 1.6 || Td > 9
+    warning('Td = %.2f s: no limite do chute ou fora da faixa. Confira ruído, fixação e o chute inicial.', Td);
 end
+save('outputs/Z/modelo_70_30.mat', 'Kp', 'Tz', 'Tp1', 'Tp2', 'Td', 'Ta');   % lido pelo proj2cdig_m.m
+fprintf('Gravado em outputs/Z/modelo_70_30.mat\n');
 
 G = tf(Kp*[Tz 1], conv([Tp1 1], [Tp2 1]), 'InputDelay', Td);
 

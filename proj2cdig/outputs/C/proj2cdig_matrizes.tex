@@ -1,15 +1,15 @@
 % Gerado pelo proj2cdig_m.m (seção 9). Não editar à mão: mudou o projeto, rode o .m de novo.
-% T_s = T_d/2 = 1.3865 s; observador com polos 14x os polos-base, oscilador com |z| = 0.95.
+% T_s = T_d/2 = 1.337 s; observador com polos 14x os polos-base, oscilador com |z| = .
 
 % ---- Processo discreto (Euler na forma modal, atraso de 2 amostras na saída) ----
 \begin{equation}
 x(k+1) = A\,x(k) + B\,\big[u(k) + d(k)\big], \qquad y(k) = C\,x(k)
 \end{equation}
 \begin{equation}
-A = \begin{bmatrix} 0{,}9922 & 0 & 0 & 0 \\ 0 & 0{,}949 & 0 & 0 \\ 0{,}002066 & 0{,}03756 & 0 & 0 \\ 0 & 0 & 1 & 0 \end{bmatrix}
+A = \begin{bmatrix} 0{,}9939 & 0 & 0 & 0 \\ 0 & 0{,}9519 & 0 & 0 \\ 0{,}001594 & 0{,}03556 & 0 & 0 \\ 0 & 0 & 1 & 0 \end{bmatrix}
 \end{equation}
 \begin{equation}
-B = \begin{bmatrix} 0{,}003073 & 0{,}003073 & 0 & 0 \end{bmatrix}^T, \quad C = \begin{bmatrix} 0 & 0 & 0 & 1 \end{bmatrix}
+B = \begin{bmatrix} 0{,}00314 & 0{,}00314 & 0 & 0 \end{bmatrix}^T, \quad C = \begin{bmatrix} 0 & 0 & 0 & 1 \end{bmatrix}
 \end{equation}
 
 % ---- Controlador: canal I + realimentação de estados (variáveis de desvio) ----
@@ -20,17 +20,17 @@ u(k) = N_b\,r(k) + K_i\,x_i(k) - K\,\hat{x}(k) - \hat{d}(k)
 x_i(k+1) = x_i(k) + r(k) - y(k)
 \end{equation}
 \begin{equation}
-K = \begin{bmatrix} -14{,}17 & -270{,}9 & 6924 & 3{,}976 \end{bmatrix}
+K = \begin{bmatrix} -11{,}48 & -269 & 7278 & 3{,}649 \end{bmatrix}
 \end{equation}
 \begin{equation}
-K_i = 3{,}976, \quad N_b = 79{,}91
+K_i = 3{,}649, \quad N_b = 77{,}7
 \end{equation}
 % Polos: e^{-T_s/T_{p2}} (cancelado por N_b), zero do processo, par complexo (Mp, Tr) e 0
 \begin{equation}
-z = \{0{,}9502,\; 0{,}9899,\; 0{,}9385 + j0{,}07712,\; 0{,}9385 - j0{,}07712,\; 0\}
+z = \{0{,}953,\; 0{,}9921,\; 0{,}9407 + j0{,}07452,\; 0{,}9407 - j0{,}07452,\; 0\}
 \end{equation}
 \begin{equation}
-\zeta = 0{,}5913, \quad \omega_n = 0{,}07333\ \mathrm{rad/s}
+\zeta = 0{,}5913, \quad \omega_n = 0{,}07332\ \mathrm{rad/s}
 \end{equation}
 
 % ---- Gerador da perturbação senoidal (forma do professor) ----
@@ -50,11 +50,11 @@ A_o = \begin{bmatrix} A & B\,\begin{bmatrix} 1 & 0 \end{bmatrix} \\ 0 & \Phi_s \
 \end{equation}
 % A_o numérica (6x6): se não couber na coluna, envolver em \resizebox{\columnwidth}{!}{$ ... $}
 \begin{equation}
-A_o = \begin{bmatrix} 0{,}9922 & 0 & 0 & 0 & 0{,}003073 & 0 \\ 0 & 0{,}949 & 0 & 0 & 0{,}003073 & 0 \\ 0{,}002066 & 0{,}03756 & 0 & 0 & 0 & 0 \\ 0 & 0 & 1 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0 & 1{,}992 & -1 \\ 0 & 0 & 0 & 0 & 1 & 0 \end{bmatrix}
+A_o = \begin{bmatrix} 0{,}9939 & 0 & 0 & 0 & 0{,}00314 & 0 \\ 0 & 0{,}9519 & 0 & 0 & 0{,}00314 & 0 \\ 0{,}001594 & 0{,}03556 & 0 & 0 & 0 & 0 \\ 0 & 0 & 1 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0 & 1{,}992 & -1 \\ 0 & 0 & 0 & 0 & 1 & 0 \end{bmatrix}
 \end{equation}
 \begin{equation}
-L = \begin{bmatrix} 43{,}65 & 0{,}3437 & 0{,}2546 & -0{,}6443 & 56{,}93 & 56{,}66 \end{bmatrix}^T
+L = \begin{bmatrix} 3008 & -89{,}89 & 1{,}299 & 0{,}7735 & 1971 & 1671 \end{bmatrix}^T
 \end{equation}
 \begin{equation}
-\mathrm{eig}(A_o - L\,C_o) = \{0{,}9461 + j0{,}0855,\; 0{,}9461 - j0{,}0855,\; 0{,}8963,\; 0{,}8684,\; 0{,}4894,\; 0{,}431\}
+\mathrm{eig}(A_o - L\,C_o) = \{0{,}9179,\; 0{,}8951,\; 0{,}51,\; 0{,}4442,\; 0{,}1988 + j0{,}3972,\; 0{,}1988 - j0{,}3972\}
 \end{equation}

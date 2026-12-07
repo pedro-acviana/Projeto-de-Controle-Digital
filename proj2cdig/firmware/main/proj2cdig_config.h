@@ -115,38 +115,38 @@
  * (ζ 0,592, ωn 0,0731 rad/s → Mp 10 %, Tr 25 s no Y/R discreto) e 0. Observador (03/12/2026): 14 × os
  * polos-base do processo e par do oscilador em 0,9·e^(±j·w0·Ts) (OBS_R_OSC do .m), que amplifica menos as
  * harmônicas do cooler. Previsão com as harmônicas medidas (faixa 750..950): resíduo ±0,23 °C com b 1. */
-#define OBS_TS_MS          1387          /* Ts = Td/2 */
-#define OBS_TS_S           1.387f
+#define OBS_TS_MS          1337          /* Ts = Td/2 */
+#define OBS_TS_S           1.337f
 /* modelo discreto: x1' = A1 x1 + KP (u + d), x2' = A2 x2 + KP (u + d), x3' = C1 x1 + C2 x2, x4' = x3, y = x4 */
-#define OBS_A1             0.99217639f
-#define OBS_A2             0.94896121f
-#define OBS_C1             0.0020662942f
-#define OBS_C2             0.037558938f
-#define OBS_KP             0.0030730266f
+#define OBS_A1             0.99388186f
+#define OBS_A2             0.95190748f
+#define OBS_C1             0.0015937057f
+#define OBS_C2             0.035564975f
+#define OBS_KP             0.0031399793f
 /* gerador da senoide (forma do professor): s1' = 2cos(w0 Ts) s1 − s2, s2' = s1 */
-#define OBS_2COS           1.9918834f
+#define OBS_2COS           1.9924523f
 /* controle: u = u0 + NB r + KI xi − (K1 x̂1 + K2 x̂2 + K3 x̂3 + K4 x̂4) − d̂,  xi(k+1) = xi + r − y */
-#define OBS_K1             (-14.169758f)
-#define OBS_K2             (-270.89249f)
-#define OBS_K3             6923.5019f
-#define OBS_K4             3.976197f
-#define OBS_KI             3.976197f
-#define OBS_NB             79.910397f
+#define OBS_K1             (-11.48228f)
+#define OBS_K2             (-269.0318f)
+#define OBS_K3             7277.735f
+#define OBS_K4             3.6485211f
+#define OBS_KI             3.6485211f
+#define OBS_NB             77.703507f
 /* observador só senoide (b 1): estado [x1 x2 x3 x4 s1 s2], d = s1 */
-#define OBS_L1             43.653244f
-#define OBS_L2             0.34374863f
-#define OBS_L3             0.25462969f
-#define OBS_L4             (-0.64434409f)
-#define OBS_L5             56.925476f
-#define OBS_L6             56.655596f
+#define OBS_L1             3007.7154f
+#define OBS_L2             (-89.892156f)
+#define OBS_L3             1.2987096f
+#define OBS_L4             0.77345868f
+#define OBS_L5             1971.0234f
+#define OBS_L6             1671.3811f
 /* observador degrau + senoide (b 2, extra): estado [x1 x2 x3 x4 s0 s1 s2], d = s0 + s1, s0' = s0 */
-#define OBS_LD1            (-561.73014f)
-#define OBS_LD2            36.110574f
-#define OBS_LD3            0.30851477f
-#define OBS_LD4            (-0.49283504f)
-#define OBS_LD5            616.0239f
-#define OBS_LD6            51.887718f
-#define OBS_LD7            43.034002f
+#define OBS_LD1            (-42074.702f)
+#define OBS_LD2            1940.7156f
+#define OBS_LD3            1.5125351f
+#define OBS_LD4            0.89402842f
+#define OBS_LD5            32436.052f
+#define OBS_LD6            (-2815.5564f)
+#define OBS_LD7            (-3316.7167f)
 
 #define OBS_MODO_PADRAO    1             /* b ao ligar a placa: 0 desligado, 1 só senoide, 2 degrau + senoide */
 
