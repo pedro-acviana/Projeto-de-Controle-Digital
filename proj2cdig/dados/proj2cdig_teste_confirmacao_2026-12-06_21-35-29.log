@@ -1,0 +1,40 @@
+21:35:30 #ESTADO modo=IDLE ref=50.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]
+21:35:30 #ESTADO modo=OPEN ref=50.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]
+21:55:42 #ESTADO modo=OBS ref=50.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]
+22:03:00 #ESTADO modo=OBS ref=45.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]
+22:08:02 #ESTADO modo=OBS ref=55.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]
+22:13:23 #ESTADO modo=OBS ref=45.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]
+22:21:09 #--- proj2cdig (Fase 3): comandos (uma linha cada) ---
+22:21:09 # x                      para tudo (aquecedor e cooler em 0)
+22:21:09 # s                      so le sensores, aquecedor em 0 (log 1 s)
+22:21:09 # o <u>                  malha aberta, aquecedor fixo em u (0..21000)
+22:21:09 # p [u0 du duracao_bit_s tempo_aquecimento_s]
+22:21:09 #                        PRBS: fica tempo_aquecimento_s em u0, depois alterna
+22:21:09 #                        u0+du / u0-du, cada nivel durando duracao_bit_s
+22:21:09 # c [ref]                malha fechada PI, Ts=1387 ms (ref padrao 50.0)
+22:21:09 # r <ref>                degrau de referencia (em CTRL)
+22:21:09 # a <0|1>                anti-windup desligado/ligado
+22:21:09 # e [r_baixa r_alta meio_periodo_s]
+22:21:09 #                        ensaio do roteiro (Fig. 5): onda quadrada (padrao P.O. / P.O.+10,
+22:21:09 #                        400 s) + perturbacao constante e triangular, 3600 s, calcula o ISE
+22:21:09 # k <K> <z0>             troca o PI sem regravar
+22:21:09 # w0 | wc <w> | ws | wt  cooler: off | constante | senoide | triangular
+22:21:09 # wp <off> <amp> [cte]   faixa da senoide/triangular (off +- amp, 0..1023) e, opcional,
+22:21:09 #                        o nivel constante do ensaio e; vale ate reiniciar
+22:21:09 # --- Prj2 ---
+22:21:09 # n [ref]                modo OBS: estados + canal PI + observador, Ts=1337 ms (ref padrao 50.0)
+22:21:09 #                        parte do u atual (sem solavanco): entre nele com Tp estavel
+22:21:09 # b <0|1|2>              compensacao de d: 0 desligada, 1 so senoide, 2 degrau + senoide
+22:21:09 # f [r_baixa r_alta meio_periodo_s]
+22:21:09 #                        ensaio da Fig. 4 do Prj2 em OBS: quadrada (padrao 45/55, 400 s),
+22:21:09 #                        cooler constante em 1000 s, triangular de 1800 a 3000 s, fim em 3600 s;
+22:21:09 #                        imprime tr, Mp, ts (degrau de 2800 s) e ISE (2100-3000 s)
+22:21:09 # h                      esta ajuda
+22:21:49 #ESTADO modo=OBS ref=45.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=1 ens=0 wp=[850 100 900]
+22:22:16 #ESTADO modo=OBS ref=45.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=1 ens=0 wp=[850 100 900]
+22:23:31 #ESTADO modo=OBS ref=55.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=1 ens=0 wp=[850 100 900]
+22:26:51 #ESTADO modo=OBS ref=45.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=1 ens=0 wp=[850 100 900]
+22:30:22 #ESTADO modo=OBS ref=45.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=3 ens=0 wp=[850 100 900]
+22:30:59 #ESTADO modo=OBS ref=55.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=3 ens=0 wp=[850 100 900]
+22:35:21 #ESTADO modo=OBS ref=45.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=3 ens=0 wp=[850 100 900]
+22:39:57 #ESTADO modo=IDLE ref=45.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]

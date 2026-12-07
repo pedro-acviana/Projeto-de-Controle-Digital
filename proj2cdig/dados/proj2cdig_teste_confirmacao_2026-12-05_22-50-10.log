@@ -1,0 +1,4 @@
+22:50:11 #ESTADO modo=IDLE ref=50.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]
+22:50:11 #ESTADO modo=OPEN ref=50.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]
+22:50:21 #ESTADO modo=OBS ref=50.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]
+23:07:39 #ESTADO modo=IDLE ref=50.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]

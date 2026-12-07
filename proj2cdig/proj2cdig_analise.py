@@ -32,6 +32,7 @@ from pathlib import Path
 import numpy as np
 
 from proj2cdig_plot import ler_csv, COR
+from proj2cdig_metricas import filtra3, metr_degrau   # mesmas contas do gráfico ao vivo
 
 W0 = 0.065
 U_MAX = 21000
@@ -71,29 +72,6 @@ def amp_w0(t, x):
     A = np.column_stack([np.sin(W0 * t[ok]), np.cos(W0 * t[ok]), np.ones(ok.sum())])
     c, *_ = np.linalg.lstsq(A, x[ok], rcond=None)
     return float(np.hypot(c[0], c[1]))
-
-
-def filtra3(y):
-    """Média móvel centrada de 3 amostras (nas pontas, de 2)."""
-    y = np.asarray(y, float); f = np.convolve(y, np.ones(3) / 3, "same")
-    if len(y) > 1:
-        f[0] = y[:2].mean(); f[-1] = y[-2:].mean()
-    return f
-
-
-def metr_degrau(t, y, r0, r1):
-    """tr 10–90 % (interpolado), Mp [%] e ts 2 % de um degrau de r0 para r1."""
-    yn = (np.asarray(y) - r0) / (r1 - r0)
-    def cruz(nv):
-        i = int(np.argmax(yn >= nv))
-        if not (yn >= nv).any(): return np.nan
-        if i == 0: return t[0]
-        return t[i - 1] + (nv - yn[i - 1]) / (yn[i] - yn[i - 1]) * (t[i] - t[i - 1])
-    tr = cruz(0.9) - cruz(0.1)
-    mp = max(0.0, (np.nanmax(yn) - 1) * 100)
-    fora = np.where(np.abs(yn - 1) > 0.02)[0]
-    ts = 0.0 if not len(fora) else (t[fora[-1] + 1] - t[0] if fora[-1] + 1 < len(t) else np.nan)
-    return tr, mp, ts
 
 
 def degraus(s):

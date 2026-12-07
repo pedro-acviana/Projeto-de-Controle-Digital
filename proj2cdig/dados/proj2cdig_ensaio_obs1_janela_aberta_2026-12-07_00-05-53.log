@@ -1,0 +1,10 @@
+00:05:54 #ESTADO modo=IDLE ref=45.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]
+00:05:54 #ENSAIO2 iniciado: ref 45.0/55.0 C, meio periodo 400 s, 3600 s no total, observador so senoide; metricas no degrau de 2800 s e ISE de 2100 a 3000 s
+00:05:54 #ESTADO modo=OBS ref=45.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=1 wp=[850 100 900]
+00:05:55 #ENSAIO2 t=0 s: cooler desligado
+00:22:35 #ENSAIO2 t=1000 s: perturbacao constante
+00:35:54 #ENSAIO2 t=1800 s: perturbacao periodica (w0)
+00:55:55 #ENSAIO2 t=3001 s: perturbacao constante
+00:55:55 #METRICAS degrau de 2800 s (45->55 C, Tp media de 3): tr=24.2 s Mp=8.3 % ts=nan s | ISE(2100-3000 s)=3559.8 | observador so senoide
+01:05:55 #ENSAIO2 concluido (observador so senoide)
+01:14:07 #ESTADO modo=IDLE ref=45.00 K=1273.8773 z0=0.92773 aw=1 obs=1(so senoide) prbs=[6300 2000 60 2000] wmode=0 ens=0 wp=[850 100 900]

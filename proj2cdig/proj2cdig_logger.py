@@ -25,7 +25,12 @@ Notas para a coleta de 8 h:
   * --noplot economiza CPU se o notebook for fraco; o CSV é gravado do mesmo jeito.
 
 Gráfico: Tp (bruto + média de 30 s; ref em malha fechada), Ta, u e −d̂ (eixo da esquerda, com a
-linha de U_MAX) e w (eixo da direita). Selo verde = ESTÁVEL. Ao fechar (Ctrl+C ou fechando a
+linha de U_MAX) e w (eixo da direita). Selo verde = ESTÁVEL.
+Quadro de requisitos (canto do gráfico de Tp; contas em proj2cdig_metricas.py, as mesmas do firmware e
+do proj2cdig_analise.py): no último degrau de referência, tr, Mp e ts (faixa verde = ±2 % do degrau,
+tracejado laranja = limite de Mp 10 %, traço-ponto = ts); com o cooler periódico, o resíduo ± de y − r
+no último período (faixa azul = ref ± 0,3 °C); com tudo constante, o erro de regime; e a linha
+#METRICAS do firmware quando chega. Verde = ok, laranja = perto, vermelho = fora. Ao fechar (Ctrl+C ou fechando a
 janela) o logger salva dados/<mesmo nome do CSV>.png com o arquivo inteiro.
 Figuras para o relatório: proj2cdig_plot.py  (python proj2cdig_plot.py -h)
 Métricas do ensaio de 1 h: proj2cdig_analise.py
@@ -132,6 +137,8 @@ def reader(link, q, csv_f, log_f, stop):
             print(line)
             log_f.write(f"{time.strftime('%H:%M:%S')} {line}\n")
             log_f.flush()
+            if line.startswith("#METRICAS"):          # valor oficial do firmware vai para o quadro do gráfico
+                q.put({"msg": line})
             if (line.startswith("#proj2cdig iniciado") or line.startswith("#proj1cdig iniciado")) and n_dados > 0:
                 aviso = ("[logger] *** A ESP32 REINICIOU depois de {} amostras: voltou para IDLE e a coleta "
                          "parou. Confira alimentação/USB e reenvie o comando. ***".format(n_dados))
@@ -183,6 +190,8 @@ def main():
             n = 0
             while True:
                 d = q.get()
+                if "msg" in d:
+                    continue
                 n += 1
                 if n % 10 == 0:
                     print(f"t={d['t']:.0f}s {d['modo']} u={d['u']:.0f} w={d['w']:.0f} "
@@ -206,12 +215,12 @@ def main():
 def plot_loop(q, window, umax, titulo):
     import matplotlib.pyplot as plt
     from matplotlib.animation import FuncAnimation
-    from proj2cdig_plot import Painel
+    from proj2cdig_plot import Painel, LARG_TELA_MET
 
     N = int(window) if window and window > 0 else None      # None = guarda tudo
     buf = {k: deque(maxlen=N) for k in ("t", "tp", "ta", "ref", "u", "w", "dhat", "modo")}
 
-    fig = plt.figure(figsize=(12, 7.5))
+    fig = plt.figure(figsize=(LARG_TELA_MET, 7.5))
     try:
         fig.canvas.manager.set_window_title(f"proj2cdig — {titulo}")
     except Exception:
@@ -222,6 +231,10 @@ def plot_loop(q, window, umax, titulo):
         got = False
         while not q.empty():
             d = q.get_nowait()
+            if "msg" in d:                            # linha #METRICAS do firmware
+                painel.firmware(d["msg"])
+                got = True
+                continue
             for k in buf:
                 buf[k].append(d[k])
             got = True
