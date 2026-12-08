@@ -16,7 +16,7 @@
 /* ---------------- Pinos (ESP32-WROOM-32 DevKit, os "Dxx" da placa) ---------------- */
 #define PIN_ADC_TP         35     /* D35 = ADC1_CH7: LM35 do processo (colado nos resistores) */
 #define PIN_ADC_TA         34     /* D34 = ADC1_CH6: LM35 do ambiente */
-#define PIN_PWM_HEATER     25     /* D25 → transistor do aquecedor   <<< CONFIRA ONDE ESTÁ LIGADO */
+#define PIN_PWM_HEATER     25     /* D25 → MOSFET IRLZ44N do aquecedor (desde 05/12) */
 #define PIN_PWM_COOLER     26     /* D26 → transistor do cooler */
 /* Não use para PWM: 34–39 (só entrada), 6–11 (flash), 0/2/5/12/15 (definem o boot), 1/3 (USB-serial). */
 
@@ -109,12 +109,14 @@
 /* ======================================================================= */
 /* Roteiro novo (dez/2026): Ts = Td/2, resposta de 2ª ordem (grupo 2: Mp 10 %, Tr 25 s, ts < 100 s),
  * atenuação da perturbação triangular < 0,3 °C. Estrutura do Prj2CDig.slx do professor: modelo modal
- * do PRBS de 12/11/2026 (Kp 0,0022006 °C/cont, Tz 321,05 s, Tp1 441,96 s, Tp2 32,77 s, Td 5,486 s)
- * discretizado por Euler, atraso de 2 amostras na saída (estados x3 e x4).
- * Polos do controlador em z: e^(−Ts/Tp2) (cancelado por NB), 1 − Ts/Tz (sobre o zero), par complexo
- * (ζ 0,592, ωn 0,0731 rad/s → Mp 10 %, Tr 25 s no Y/R discreto) e 0. Observador (03/12/2026): 14 × os
- * polos-base do processo e par do oscilador em 0,9·e^(±j·w0·Ts) (OBS_R_OSC do .m), que amplifica menos as
- * harmônicas do cooler. Previsão com as harmônicas medidas (faixa 750..950): resíduo ±0,23 °C com b 1. */
+ * do PRBS de 05/12/2026, bancada com MOSFET IRLZ44N e pasta térmica (Kp 0,0031400 °C/cont,
+ * Tz 168,85 s, Tp1 218,53 s, Tp2 27,80 s, Td 2,674 s; partição 70/30, fit 95,2 %), discretizado por
+ * Euler, atraso de 2 amostras na saída (estados x3 e x4).
+ * Polos do controlador em z: e^(−Ts/Tp2) = 0,9530 (cancelado por NB), 1 − Ts/Tz = 0,9921 (sobre o zero),
+ * par complexo 0,9407 ± j0,0745 (ζ 0,5913, ωn 0,07332 rad/s → Mp 10 %, Tr 25 s no Y/R discreto) e 0.
+ * Observador: regra do professor com fator 14 (OBS_FATOR = 14 e OBS_R_OSC = [] no .m): |z| 0,510,
+ * 0,895, 0,918 e 0,444 (três polos), par do oscilador em 0,1988 ± j0,3972.
+ * Ensaio de 1 h na bancada (06/12, b 1): tr 26,1 s, Mp 10,3 %, resíduo da triangular ±0,30 °C. */
 #define OBS_TS_MS          1337          /* Ts = Td/2 */
 #define OBS_TS_S           1.337f
 /* modelo discreto: x1' = A1 x1 + KP (u + d), x2' = A2 x2 + KP (u + d), x3' = C1 x1 + C2 x2, x4' = x3, y = x4 */

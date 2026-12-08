@@ -3,7 +3,8 @@
 % ENE0167 Controle Digital · UnB · grupo 2
 %
 % Roteiro novo (Referencias/Prj2CDig.pdf, dez/2026) e Prj2CDig_m.m do Prof. Adolfo, adaptados para:
-%   * o modelo P2DZ já identificado no Prj1 (proj1cdig/outputs/E/modelo_identificado.mat);
+%   * o modelo P2DZ do PRBS de 05/12/2026 (bancada com MOSFET IRLZ44N e pasta térmica), identificado
+%     pelo proj1cdig_m.m com partição 70/30 (proj1cdig/outputs/Z/modelo_70_30.mat);
 %   * a MESMA estrutura discreta do professor (Prj2CDig.slx): Ts = Td/2, forma modal discretizada por
 %     Euler e o atraso de 2 amostras na SAÍDA (estados x3 e x4), canal PI com xi(k+1) = xi(k) + e(k);
 %   * especificações do grupo 2: P.O. 50 °C, w0 = 0,065 rad/s, Mp = 10 %, Tr = 25 s, ts < 100 s,
@@ -18,7 +19,7 @@
 %   6    tabela de compromisso dos polos do observador (passos 5 e 9 do roteiro)
 %   7    o mesmo projeto rodando no Prj2CDig.slx do professor (se o arquivo estiver nesta pasta)
 %   8    linhas OBS_* para o proj2cdig_config.h do firmware
-%   9    equações e matrizes em LaTeX para o relatório (outputs/A/proj2cdig_matrizes.tex)
+%   9    equações e matrizes em LaTeX para o relatório (outputs/C/proj2cdig_matrizes.tex)
 % Conferência independente em Python: proj2cdig_sim.py.
 %
 % Variáveis que o Prj2CDig.slx do professor lê do workspace (NÃO renomear):
@@ -37,12 +38,15 @@ TS_MAX = 100;       % tempo de acomodação (2 %) máximo [s]
 w0   = 0.065;       % frequência da perturbação [rad/s] (período 96,7 s)
 umax = 21000;       % = U_MAX do firmware [contagens de 16 bits]
 umin = 0;
-U0_MEDIDO = 6300;   % u com Tp parado em 50 °C no modo OBS (teste de resíduo, 03/12, Ta 30,5 °C);
-                    % só aparece no fprintf da seção 1
+U0_MEDIDO = 6300;   % u que mantém Tp em ~50 °C na bancada atual (u0 do PRBS de 05/12, Ta ≈ 28 °C);
+                    % só aparece no fprintf da seção 1. O modelo pede ~6900: o ganho estático a 50 °C
+                    % é ~10 % maior que Kp (Kp é de pequenos sinais)
 
 % Perturbação W: em °C equivalentes na entrada (W constante = w °C desloca Tp em w °C em regime;
 % equivale a w/Kp contagens de u), como no .slx do professor.
 % Fase 0 (29/11/2026, malha aberta a ~50 °C): wc 900 derruba Tp 5,6 °C em regime → AMP_DC = 5,6.
+% AMP_DC e AMP_W foram medidos na bancada anterior à troca do MOSFET e à pasta térmica (05/12) e
+% mantidos: só dimensionam a perturbação na simulação, não entram no projeto de K e L.
 % AMP_W: amplitude da TRIANGULAR em W. Se o cooler em "wt" causa ±a °C em Tp em malha aberta,
 % AMP_W ≈ a / (0,81·|Gn(j·w0)|) (0,81 = 8/π², fundamental da triangular; a seção 2 imprime |Gn(j·w0)|).
 AMP_W  = 1.05;      % faixa 750..950 (wp 850 100, padrão do firmware desde 03/12): fundamental de Tp de
@@ -52,18 +56,21 @@ AMP_W  = 1.05;      % faixa 750..950 (wp 850 100, padrão do firmware desde 03/1
 AMP_DC = 5.75;       % degrau constante de W a partir de 1000 s [°C] (wc 900, Fase 0)
 RUIDO  = 0.09;      % desvio-padrão do ruído de Tp [°C] (Fase 0: 0,06; 0,075 com o cooler girando)
 
-OBS_FATOR   = 14;          % polos do observador = OBS_FATOR × polos-base (seção 4). Professor: 6;
-                           % 14 saiu da tabela de compromisso da seção 6 (plano, 4.9)
-OBS_R_OSC   = [];          % [] = regra do professor (06/12, modelo 70/30; com 0,95 o degrau do cooler oscilava −8/+13 °C).
-                           % Senão: módulo do par do OSCILADOR do observador, em z = r·e^(±j·w0·Ts) (seção 4).
-                           % [] = regra do professor (fator × par do controlador, |z| ≈ 0,19). Com 0,9 o
-                           % gerador converge em ~26 s, amplifica menos as harmônicas do cooler (2ω0..4ω0)
-                           % e passa 4× menos ruído a u (plano, 5.1)
+OBS_FATOR   = 14;          % polos do observador = OBS_FATOR × polos-base (seção 4). Professor: 6.
+                           % 14 saiu da tabela de compromisso da seção 6, refeita com o modelo 70/30
+                           % (08/12): 6× deixa ±0,76 °C de resíduo e Mp de 105 % com Kp −20 %; 14× tem o
+                           % menor ruído em u (151 cont.) e Mp de 10,6–10,7 % com Kp ±20 %
+OBS_R_OSC   = [];          % [] = regra do professor (ADOTADA): os 6 polos do observador são OBS_FATOR ×
+                           % [−1/Tp2, −1/Tz, −1/Tp1, par do controlador, −|Re(par)|], mapeados por e^(s·Ts);
+                           % o par do oscilador fica em 0,1988 ± j0,3972 (|z| = 0,444).
+                           % Alternativa, não adotada: um número r põe o par do oscilador em r·e^(±j·w0·Ts)
+                           % (seção 4). Com 0,95 e o modelo 70/30, o degrau do cooler dava −8,4/+13 °C e o Mp
+                           % ia a 64 % e 210 % com Kp ±20 %; 0,9 foi usado com o modelo anterior (03/12)
 OBS_FATORES = [6 10 14 18];   % fatores comparados na tabela da seção 6
 SALVAR_FIG  = true;        % grava as figuras em DIR_OUT
 DIR_OUT     = 'outputs/C'; % figuras e .tex gerados por este script
 
-%% 1. Modelo identificado no Prj1 (PRBS de 12/11/2026)
+%% 1. Modelo identificado (PRBS de 05/12/2026, 9,1 h, partição 70/30, fit 95,2 %)
 %                    1 + Tz s
 %   G(s) = Kp ------------------- e^(-Td s),   y = Tp − Ta,  u em contagens
 %             (1 + Tp1 s)(1 + Tp2 s)
@@ -73,7 +80,8 @@ if Tp2 > Tp1, [Tp1, Tp2] = deal(Tp2, Tp1); end          % Tp1 = polo lento
 fprintf('Modelo: Kp = %.7f °C/cont  Tz = %.2f s  Tp1 = %.2f s  Tp2 = %.2f s  Td = %.3f s\n', ...
         Kp, Tz, Tp1, Tp2, Td);
 
-Ta = 26.8;                                % Ta média da coleta PRBS (entra no .slx do professor)
+Ta = 26.8;                                % reserva, se o CSV do PRBS não estiver na pasta; com ele, Ta = 28,36 °C
+                                          % (média da coleta de 05/12; entra no .slx do professor)
 if isfile(ARQ_PRBS)
     T  = readtable(ARQ_PRBS, 'TextType', 'string');
     Ta = mean(T.ta(T.modo == "PRBS"), 'omitnan');
@@ -304,7 +312,7 @@ for i = 1:6, fprintf('#define OBS_L%d             %s\n', i, fx(Ls(i))); end
 for i = 1:7, fprintf('#define OBS_LD%d            %s\n', i, fx(LD(i))); end
 
 %% 9. Matrizes e equações para o relatório (LaTeX)
-% Gera outputs/A/proj2cdig_matrizes.tex (vírgula decimal, 4 algarismos significativos) e mostra no
+% Gera outputs/C/proj2cdig_matrizes.tex (vírgula decimal, 4 algarismos significativos) e mostra no
 % Command Window. No Overleaf: \input{proj2cdig_matrizes} (precisa do amsmath, que o modelo IFAC já
 % carrega). Uma equação por bloco, para caber numa coluna do modelo IFAC; se a A_o não couber,
 % envolver em \resizebox{\columnwidth}{!}{$ ... $}.
