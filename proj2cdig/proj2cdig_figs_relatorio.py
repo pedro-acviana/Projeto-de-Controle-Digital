@@ -215,7 +215,8 @@ def figuras_bancada(P, OS, OP, Ts):
 
 
 ENSAIOS_1H = {'fechada': 'proj2cdig_ensaio_obs1_2026-12-06_23-01-27.csv',
-              'aberta': 'proj2cdig_ensaio_obs1_janela_aberta_2026-12-07_00-05-53.csv'}
+              'aberta': 'proj2cdig_ensaio_obs1_janela_aberta_2026-12-07_00-05-53.csv',
+              'b0': 'proj2cdig_ensaio_obs0_2026-12-07_23-01-06.csv'}
 
 
 def le_ensaio(nome):
@@ -228,31 +229,36 @@ def le_ensaio(nome):
 
 
 def figura_ensaio_1h():
-    """Ensaio de 1 h na bancada (b 1): Tp e r com o cooler; erro com a janela fechada e aberta."""
-    t, y, r, u, w = le_ensaio(ENSAIOS_1H['fechada'])
-    fig, ax = plt.subplots(1, 2, figsize=(7.0, 2.1), gridspec_kw={'width_ratios': [1.25, 1]})
-    ax[0].plot(t, r, color=COR['ref'], lw=0.6, ls='--', label='$r$')
-    ax[0].plot(t, y, color=COR['b1'], lw=0.7, label='$T_p$')
-    ax[0].set_xlim(0, 3600); ax[0].set_ylim(28, 60); ax[0].set_xlabel('t [s]'); ax[0].set_ylabel('[°C]')
-    a2 = ax[0].twinx(); a2.plot(t, w, color='0.55', lw=0.6, label='$w$ (cooler)'); a2.set_ylim(0, 3000)
-    a2.set_yticks([0, 500, 1000]); a2.set_ylabel('w', color='0.4'); a2.grid(False)
-    h1, l1 = ax[0].get_legend_handles_labels(); h2, l2 = a2.get_legend_handles_labels()
-    ax[0].legend(h1 + h2, l1 + l2, loc='lower right', fontsize=6, ncol=3, frameon=False)
-    ax[0].set_title('janela fechada (06/12)', fontsize=7)
+    """Ensaios de 1 h na bancada: Tp e r com e sem o observador; erro com a janela fechada e aberta."""
+    fig, ax = plt.subplots(1, 3, figsize=(7.0, 2.1))
+    for k, (nome, tit) in enumerate((('b0', 'sem observador (b 0)'), ('fechada', 'com observador (b 1)'))):
+        t, y, r, u, w = le_ensaio(ENSAIOS_1H[nome])
+        ax[k].plot(t, r, color=COR['ref'], lw=0.6, ls='--', label='$r$')
+        ax[k].plot(t, y, color=COR['b0'] if nome == 'b0' else COR['b1'], lw=0.6, label='$T_p$')
+        ax[k].set_xlim(0, 3600); ax[k].set_ylim(28, 60); ax[k].set_xlabel('t [s]')
+        a2 = ax[k].twinx(); a2.plot(t, w, color='0.55', lw=0.6, label='$w$'); a2.set_ylim(0, 3000)
+        a2.set_yticks([0, 1000] if k else []); a2.grid(False)
+        if k:
+            a2.set_ylabel('w', color='0.4')
+        else:
+            ax[k].set_ylabel('[°C]')
+            h1, l1 = ax[k].get_legend_handles_labels(); h2, l2 = a2.get_legend_handles_labels()
+            ax[k].legend(h1 + h2, l1 + l2, loc='lower right', fontsize=6, ncol=3, frameon=False)
+        ax[k].set_title(tit, fontsize=7)
     for nome, cor in (('aberta', COR['b0']), ('fechada', COR['b1'])):
         t, y, r, u, w = le_ensaio(ENSAIOS_1H[nome])
         e = np.convolve(y, np.ones(3) / 3, 'same') - r
         for tc in t[1:][np.abs(np.diff(r)) > 0.05]:            # esconde os 150 s após cada troca de r
             e[(t >= tc - 3) & (t < tc + 150)] = np.nan
-        ax[1].plot(t, e, color=cor, lw=0.6, label=f'janela {nome}')
-    ax[1].axhspan(-0.3, 0.3, color=COR['b1'], alpha=0.12, lw=0)
+        ax[2].plot(t, e, color=cor, lw=0.6, label=f'janela {nome}')
+    ax[2].axhspan(-0.3, 0.3, color=COR['b1'], alpha=0.12, lw=0)
     for x in (1000, 1800, 3000):
-        ax[1].axvline(x, color='0.5', lw=0.5, ls=':')
-    ax[1].set_xlim(1000, 3600); ax[1].set_ylim(-1.0, 1.3)
-    ax[1].set_xlabel('t [s]'); ax[1].set_ylabel('$T_p - r$ [°C] (média de 3)')
-    ax[1].legend(loc='upper right', fontsize=6, ncol=2, frameon=True, framealpha=0.9)
-    ax[1].set_title('erro fora dos degraus de $r$ (faixa: $\\pm0{,}3$ °C)', fontsize=7)
-    fig.tight_layout(w_pad=1.0)
+        ax[2].axvline(x, color='0.5', lw=0.5, ls=':')
+    ax[2].set_xlim(1000, 3600); ax[2].set_ylim(-1.0, 1.3)
+    ax[2].set_xlabel('t [s]'); ax[2].set_ylabel('$T_p - r$ [°C]')
+    ax[2].legend(loc='upper right', fontsize=5.5, ncol=1, frameon=True, framealpha=0.9)
+    ax[2].set_title('erro com b 1, fora dos degraus', fontsize=7)
+    fig.tight_layout(w_pad=0.6)
     fig.savefig(SAIDA / 'proj2cdig_ensaio_1h.pdf')
 
 

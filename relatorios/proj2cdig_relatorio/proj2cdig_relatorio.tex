@@ -63,8 +63,8 @@ the fan's periodic disturbance 9 times. The fan proved nonlinear, so its range w
 the bench was rebuilt, the model was identified again (fit 95.2\,\%) and the observer poles were
 placed by the professor's rule, the only choice robust to $\pm20\,\%$ gain error. In the 1-h test
 the bench gave $t_r=26.1$\,s, $M_p=10.3\,\%$, ISE $=3393$ and a fan residual of $\pm0.30$\,°C
-(limit 0.3\,°C); $t_s=152$\,s missed the 100\,s goal because the allowed residual crosses the
-2\,\% band. With the window open, room air raised the residual to $\pm0.75$\,°C.
+(limit 0.3\,°C), against $\pm3.6$\,°C and $M_p=36\,\%$ without the observer; $t_s=152$\,s missed
+the 100\,s goal because the allowed residual crosses the 2\,\% band. With the window open, room air raised the residual to $\pm0.75$\,°C.
 
 \vskip 1mm
 \selectlanguage{brazil}
@@ -75,7 +75,8 @@ observador, a malha amplifica 9 vezes a perturbação periódica do cooler. O co
 linear, e sua faixa foi reduzida; com a bancada remontada, o modelo foi reidentificado (fit de
 95,2\,\%) e os polos do observador seguiram a regra do professor, a única opção robusta a erro de
 $\pm20\,\%$ no ganho. No ensaio de 1\,h a bancada deu $t_r=26{,}1$\,s, $M_p=10{,}3\,\%$, ISE
-$=3393$ e resíduo de $\pm0{,}30$\,°C (limite de 0,3\,°C); o $t_s=152$\,s não atingiu os 100\,s
+$=3393$ e resíduo de $\pm0{,}30$\,°C (limite de 0,3\,°C), contra $\pm3{,}6$\,°C e $M_p=36\,\%$ sem o
+observador; o $t_s=152$\,s não atingiu os 100\,s
 porque o resíduo permitido cruza a faixa de 2\,\%. Com a janela aberta, o ar da sala elevou o
 resíduo para $\pm0{,}75$\,°C.
 \end{abstract}
@@ -138,8 +139,9 @@ Chaveamento & MOSFET IRLZ44N (nível lógico) \\ \bottomrule
 
 \begin{figure}[hbt]
  \begin{center}
-  \espacofoto{3.0cm}{Foto da bancada montada na tampa}
- \caption{Bancada do processo térmico, montada sobre a tampa da caixa. \pendente{inserir foto}}
+  \includegraphics[width=8.4cm]{figs/proj2cdig_bancada.jpg}
+ \caption{Bancada montada sobre a tampa da caixa. Na protoboard da frente, o aquecedor com o LM35
+ do processo e os MOSFETs; na de trás, a ESP32 e o LM35 de $T_a$; à esquerda, o cooler.}
  \label{fig:fotos}
  \end{center}
 \end{figure}
@@ -394,7 +396,7 @@ amostras em CSV e mostra, ao vivo, os requisitos calculados com as mesmas contas
 %===============================================================================
 \section{Resultados Experimentais}\label{sec:exp}
 
-\subsection{Ensaio de 1\,h com o observador}\label{sec:ensaio}
+\subsection{Ensaios de 1\,h com e sem o observador}\label{sec:ensaio}
 
 O ensaio de 06/12 (janela fechada, $T_a$ entre 28,5 e 28,9\,°C) está na Fig.~\ref{fig:ensaio} e na
 Tabela~\ref{tb:exp}. Os oito degraus de referência deram $t_r$ de 24 a 27\,s e $M_p$ de 8,4 a
@@ -407,9 +409,9 @@ de 0,08 a 0,1\,°C. $u$ não saturou.
 \begin{figure*}[t]
  \begin{center}
   \includegraphics[width=17cm]{figs/proj2cdig_ensaio_1h.pdf}
- \caption{Ensaio de 1\,h na bancada com o observador (\texttt{b 1}). Esquerda: $T_p$, referência e
- cooler, janela fechada. Direita: erro filtrado com o cooler ligado, sem os 150\,s após cada troca
- de referência, com a janela fechada e aberta.}
+ \caption{Ensaios de 1\,h na bancada, janela fechada: $T_p$, referência e cooler sem (esquerda) e com
+ o observador (centro). Direita: erro filtrado com \texttt{b 1} e o cooler ligado, sem os 150\,s
+ após cada troca de referência, com a janela fechada e aberta.}
  \label{fig:ensaio}
  \end{center}
 \end{figure*}
@@ -421,11 +423,11 @@ de 0,08 a 0,1\,°C. $u$ não saturou.
 \begin{tabular}{lccccc}\toprule
  & \multicolumn{2}{c}{\texttt{b 0}} & \multicolumn{3}{c}{\texttt{b 1}} \\
  & bancada & sim. & janela fechada & aberta & sim. \\ \midrule
-$t_r$ [s] & \pendente{} & 17,3 & 26,1 & 24,2 & 24,9 \\
-$M_p$ [\%] & \pendente{} & 38 & 10,3 & 8,3 & 10,9 \\
-$t_s$ [s] & \pendente{} & -- & 152 & -- & 86 \\
-ISE & \pendente{} & 6391 & 3393 & 3560 & 3341 \\
-Tri. [°C] & \pendente{} & 2,8 & 0,30 & 0,75 & 0,25 \\ \bottomrule
+$t_r$ [s] & 34,5 & 17,3 & 26,1 & 24,2 & 24,9 \\
+$M_p$ [\%] & 35,7 & 38 & 10,3 & 8,3 & 10,9 \\
+$t_s$ [s] & -- & -- & 152 & -- & 86 \\
+ISE & 6007 & 6391 & 3393 & 3560 & 3341 \\
+Tri. [°C] & 3,6 & 2,8 & 0,30 & 0,75 & 0,25 \\ \bottomrule
 \end{tabular}}
 \end{center}
 \end{table}
@@ -445,8 +447,19 @@ tinha derrubado ensaios na bancada antiga, é portanto corrente de ar, não do c
 dominante pedido põe a malha perto de $\omega_n\approx\omega_0$, e perturbações de banda larga nessa
 região passam com ganho próximo de 1. O observador só remove a componente em $\omega_0$.
 
-\pendente{Ensaio de 1\,h sem compensação (\texttt{b 0}), janela fechada, partindo de $T_p$ estável
-em 50\,°C: preencher a Tabela~\ref{tb:exp} e comparar com \texttt{b 1}.}
+\textbf{Sem o observador.} O ensaio com \texttt{b 0} (07/12, janela fechada) confirma a
+Seção~\ref{sec:observador}: com a triangular, $T_p$ oscilou $\pm3{,}6$\,°C, quase tudo em
+$\omega_0$ (2,6\,°C), 12 vezes o resíduo com o observador; o degrau de 2800\,s, dado com a
+triangular ligada, deu $M_p=35{,}7\,\%$ e não acomodou, e o ISE subiu de 3393 para 6007. O degrau
+do cooler em 1000\,s deixou $-2{,}5/+1{,}1$\,°C, contra $-0{,}43/+0{,}30$\,°C com \texttt{b 1}. A
+simulação previa $\pm2{,}8$\,°C, $M_p=38\,\%$ e ISE de 6391 (Tabela~\ref{tb:exp}).
+
+\textbf{Degrau + senoide.} Com \texttt{b 2} e a janela aberta, o ensaio deu $t_r=24{,}0$\,s,
+$M_p=11{,}8\,\%$, $t_s=112$\,s, ISE $=3445$, resíduo de $\pm0{,}41$ e $\pm0{,}27$\,°C, com a
+fundamental abaixo de 0,02\,°C, e $-0{,}31/+0{,}27$\,°C no degrau do cooler. O resíduo ficou
+abaixo do \texttt{b 1} com a janela aberta ($\pm0{,}75$\,°C), mas $T_a$ variou só 0,3\,°C, contra
+2\,°C naquele ensaio: o ar estava mais calmo, e um ensaio de cada não separa o efeito do observador
+do efeito do ar.
 
 %===============================================================================
 \section{Análise Crítica}
@@ -473,8 +486,8 @@ já pegou o regime, mas o roteiro pressupõe $T_p$ no P.O. no início.
 
 O controlador com canal integral e observador aumentado de perturbações senoidais, projetado na
 estrutura discreta do roteiro, atendeu na bancada a $t_r$ (26,1\,s), $M_p$ (10,3\,\%) e ao resíduo
-da triangular ($\pm0{,}30$\,°C, com a parte periódica em $\pm0{,}17$\,°C). O $t_s$ (152\,s) não
-atendeu, pelo conflito entre a faixa de 2\,\% e o resíduo permitido. Para o par dominante pedido, a
+da triangular ($\pm0{,}30$\,°C, com a parte periódica em $\pm0{,}17$\,°C, contra $\pm3{,}6$\,°C sem o
+observador). O $t_s$ (152\,s) não atendeu, pelo conflito entre a faixa de 2\,\% e o resíduo permitido. Para o par dominante pedido, a
 malha sem observador amplifica a perturbação 9 vezes; a não linearidade do cooler levou a reduzir
 sua faixa, e a remontagem da bancada, a reidentificar o processo e a adotar os polos do observador
 pela regra do professor. O ar da sala é a maior perturbação não modelada.
