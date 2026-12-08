@@ -56,6 +56,8 @@ def resp_freq(A, B, C, w, Ts):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--fator', type=float, default=14.0)
+    ap.add_argument('--bancada-antiga', action='store_true',
+                    help='refaz também as figuras dos testes de 03/12 (exige o modelo de 12/11 no proj2cdig_sim.py)')
     a = ap.parse_args()
     SAIDA.mkdir(parents=True, exist_ok=True)
 
@@ -96,14 +98,14 @@ def main():
     Gma = resp_freq(A, B, C, w, Ts) / S.Kp                    # °C por °C de efeito estático da perturbação
     H0 = resp_freq(*malha_fechada(P, OS, 0), w, Ts) / S.Kp
     H1 = resp_freq(*malha_fechada(P, OS, 1), w, Ts) / S.Kp
-    OP = S.observador(P, a.fator, False, sp, r_osc=None)      # regra do professor (oscilador rápido)
+    OP = S.observador(P, a.fator, False, sp, r_osc=0.95)      # oscilador lento, testado e descartado em 06/12
     H1p = resp_freq(*malha_fechada(P, OP, 1), w, Ts) / S.Kp
     fig, ax = plt.subplots(figsize=(3.4, 2.45))
     ax.loglog(w, np.abs(Gma), color=COR['ma'], ls='--', label='malha aberta')
     ax.loglog(w, np.abs(H0), color=COR['b0'], label='malha fechada, sem observador (b 0)')
     ax.loglog(w, np.abs(H1p), color=COR['b1'], lw=0.7, ls=(0, (3, 1.5)),
-              label='com observador, regra do professor')
-    ax.loglog(w, np.abs(H1), color=COR['b1'], label='com observador, adotado (b 1)')
+              label=r'oscilador em $|z|=0{,}95$ (descartado)')
+    ax.loglog(w, np.abs(H1), color=COR['b1'], label='regra do professor, adotado (b 1)')
     for k, lab in ((1, r'$\omega_0$'), (2, r'$2\omega_0$'), (3, r'$3\omega_0$'), (5, r'$5\omega_0$')):
         ax.axvline(k * S.w0, color='0.5', lw=0.5, ls=':')
         ax.text(k * S.w0 * 0.97, 1.3e-4, lab, fontsize=5.5, color='0.3', ha='right', va='bottom', rotation=90)
@@ -113,7 +115,9 @@ def main():
               columnspacing=0.8, handlelength=1.8)
     fig.tight_layout()
     fig.savefig(SAIDA / 'proj2cdig_freq_pert.pdf')
-    figuras_bancada(P, OS, OP, Ts)
+    figura_ensaio_1h()
+    if a.bancada_antiga:          # figuras dos testes de 03/12: só fazem sentido com o modelo de 12/11
+        figuras_bancada(P, OS, OP, Ts)
 
     def em(H, wk):
         return float(np.abs(np.interp(wk, w, np.abs(H))))
@@ -208,6 +212,48 @@ def figuras_bancada(P, OS, OP, Ts):
     ax[0].text(1, 53.6, '$u$ = 9800, $T_a$ ≈ 30 °C', fontsize=6, color='0.25')
     fig.tight_layout(h_pad=0.3)
     fig.savefig(SAIDA / 'proj2cdig_triangular_ma.pdf')
+
+
+ENSAIOS_1H = {'fechada': 'proj2cdig_ensaio_obs1_2026-12-06_23-01-27.csv',
+              'aberta': 'proj2cdig_ensaio_obs1_janela_aberta_2026-12-07_00-05-53.csv'}
+
+
+def le_ensaio(nome):
+    """Trecho em OBS do ensaio f: t desde a entrada no modo, Tp, ref, u, w."""
+    import csv
+    r = list(csv.DictReader(open(Path(__file__).resolve().parent / 'dados' / nome)))
+    i0 = [i for i, x in enumerate(r) if x['modo'] == 'OBS' and int(x['k']) == 0][-1]
+    g = lambda c: np.array([float(x[c]) for x in r[i0:] if x['modo'] == 'OBS'])
+    t = g('t_s'); return t - t[0], g('tp'), g('ref'), g('u'), g('w')
+
+
+def figura_ensaio_1h():
+    """Ensaio de 1 h na bancada (b 1): Tp e r com o cooler; erro com a janela fechada e aberta."""
+    t, y, r, u, w = le_ensaio(ENSAIOS_1H['fechada'])
+    fig, ax = plt.subplots(1, 2, figsize=(7.0, 2.1), gridspec_kw={'width_ratios': [1.25, 1]})
+    ax[0].plot(t, r, color=COR['ref'], lw=0.6, ls='--', label='$r$')
+    ax[0].plot(t, y, color=COR['b1'], lw=0.7, label='$T_p$')
+    ax[0].set_xlim(0, 3600); ax[0].set_ylim(28, 60); ax[0].set_xlabel('t [s]'); ax[0].set_ylabel('[°C]')
+    a2 = ax[0].twinx(); a2.plot(t, w, color='0.55', lw=0.6, label='$w$ (cooler)'); a2.set_ylim(0, 3000)
+    a2.set_yticks([0, 500, 1000]); a2.set_ylabel('w', color='0.4'); a2.grid(False)
+    h1, l1 = ax[0].get_legend_handles_labels(); h2, l2 = a2.get_legend_handles_labels()
+    ax[0].legend(h1 + h2, l1 + l2, loc='lower right', fontsize=6, ncol=3, frameon=False)
+    ax[0].set_title('janela fechada (06/12)', fontsize=7)
+    for nome, cor in (('aberta', COR['b0']), ('fechada', COR['b1'])):
+        t, y, r, u, w = le_ensaio(ENSAIOS_1H[nome])
+        e = np.convolve(y, np.ones(3) / 3, 'same') - r
+        for tc in t[1:][np.abs(np.diff(r)) > 0.05]:            # esconde os 150 s após cada troca de r
+            e[(t >= tc - 3) & (t < tc + 150)] = np.nan
+        ax[1].plot(t, e, color=cor, lw=0.6, label=f'janela {nome}')
+    ax[1].axhspan(-0.3, 0.3, color=COR['b1'], alpha=0.12, lw=0)
+    for x in (1000, 1800, 3000):
+        ax[1].axvline(x, color='0.5', lw=0.5, ls=':')
+    ax[1].set_xlim(1000, 3600); ax[1].set_ylim(-1.0, 1.3)
+    ax[1].set_xlabel('t [s]'); ax[1].set_ylabel('$T_p - r$ [°C] (média de 3)')
+    ax[1].legend(loc='upper right', fontsize=6, ncol=2, frameon=True, framealpha=0.9)
+    ax[1].set_title('erro fora dos degraus de $r$ (faixa: $\\pm0{,}3$ °C)', fontsize=7)
+    fig.tight_layout(w_pad=1.0)
+    fig.savefig(SAIDA / 'proj2cdig_ensaio_1h.pdf')
 
 
 if __name__ == '__main__':

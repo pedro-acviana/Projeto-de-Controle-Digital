@@ -64,6 +64,17 @@ def trecho_obs(d, t0=None):
     return out
 
 
+def troca(t, r, alvo, tol=15.0):
+    """Índice da troca de referência mais próxima de `alvo` (s), ou None. As trocas não caem
+    exatamente em 400·n s: o firmware troca na amostra seguinte (Ts = 1,337 s desde 05/12), e uma
+    janela fixa em 2800 s pegava a amostra errada ("degrau 55 → 55", Mp infinito)."""
+    idx = np.where(np.abs(np.diff(r)) > 0.05)[0] + 1
+    if not len(idx):
+        return None
+    i = idx[np.argmin(np.abs(t[idx] - alvo))]
+    return int(i) if abs(t[i] - alvo) <= tol else None
+
+
 def amp_w0(t, x):
     """Amplitude da componente em w0 (mínimos quadrados com nível constante)."""
     ok = np.isfinite(x)
@@ -105,8 +116,11 @@ def analisa(caminho, t0=None):
           f"{t[-1]:.0f} s em OBS, Ts = {np.median(np.diff(t)):.3f} s) ===")
     met = {"obs": obs, "t": t, "e": e}
     if t[-1] >= T_MED_FIM:                       # métricas do roteiro (ensaio f)
-        j = (t >= T_DEGRAU) & (t < T_MED_FIM)
-        r0, r1 = r[np.searchsorted(t, T_DEGRAU) - 1], r[np.searchsorted(t, T_DEGRAU)]
+        i = troca(t, r, T_DEGRAU)
+        if i is None:
+            i = int(np.searchsorted(t, T_DEGRAU))
+        j = (t >= t[i]) & (t < t[i] + (T_MED_FIM - T_DEGRAU))   # 200 s a partir da troca, como no firmware
+        r0, r1 = r[i - 1], r[i]
         tr_, mp_, ts_ = metr_degrau(t[j], filtra3(y[j]), r0, r1)
         _, mpb, _ = metr_degrau(t[j], y[j], r0, r1)
         ji = (t >= ISE_T0) & (t < ISE_T1)
@@ -129,9 +143,12 @@ def analisa(caminho, t0=None):
         ef = filtra3(y) - r
         res = []
         for a, b in JANELAS_SEN:
+            ia, ib = troca(t, r, a - 100), troca(t, r, b)      # 100 s depois de uma troca até 5 s antes da outra
+            a = t[ia] + 100 if ia is not None else a
+            b = t[ib] - 5 if ib is not None else b - 5
             j = (t >= a) & (t < b)
             ej = ef[j] - np.nanmean(ef[j]); res.append(np.ptp(ej) / 2)
-            print(f"  periódica {a}–{b} s: resíduo ±{np.ptp(ej) / 2:.3f} °C (filtrado; esp. < 0,3), "
+            print(f"  periódica {a:.0f}–{b:.0f} s: resíduo ±{np.ptp(ej) / 2:.3f} °C (filtrado; esp. < 0,3), "
                   f"em w0 {amp_w0(t[j], e[j]):.3f} °C, RMS {np.nanstd(ej):.3f}; d̂ em w0 = {amp_w0(t[j], dh[j]):.0f} cont.")
         met["amp"] = max(res)
     print(f"  u saturado: {np.sum((u >= U_MAX) | (u <= 0)) * np.median(np.diff(t)):.0f} s;  "

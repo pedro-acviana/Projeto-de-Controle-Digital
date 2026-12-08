@@ -279,8 +279,7 @@ if isfile('Prj2CDig.slx')
             sc = get_param([mdl '/Prj2_Ta_W'], 'ScopeConfiguration');  sc.Title = titulo;
             sim(mdl);
             if ~(aw_on && obs_on)
-                disp('  >> veja os scopes "Prj2CDig" e "Prj2_Ta_W" e digite dbcont para a próxima');
-                dos keyboard
+                input('  >> veja os scopes "Prj2CDig" e "Prj2_Ta_W", anote o ISE e aperte Enter para a próxima', 's');
             end
         end
     end

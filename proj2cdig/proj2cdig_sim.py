@@ -18,7 +18,9 @@ import numpy as np
 from scipy.linalg import expm
 from scipy.optimize import fsolve
 
-Kp, Tz, Tp1, Tp2, Td = 0.00220058, 321.046, 441.956, 32.769, 5.486
+# Modelo 70/30 do PRBS de 05/12 (bancada remontada; proj1cdig/outputs/Z/modelo_70_30.mat, fit 95,2 %).
+# Bancada antiga (PRBS de 12/11): 0.00220058, 321.046, 441.956, 32.769, 5.486
+Kp, Tz, Tp1, Tp2, Td = 0.0031399793, 168.85, 218.53, 27.80, 2.674
 PO, w0 = 50.0, 0.065
 UMAX, UMIN = 21000.0, 0.0
 Am = (Tz - Tp1) / (Tp2 - Tp1); Bm = 1 - Am
@@ -141,8 +143,8 @@ def simula(P, OS, OD, obs=1, t_fim=3600, ruido=0.05, ref=None, pert=None, u0=Non
 
 
 MP, TR, TS_MAX = 10.0, 25.0, 100.0
-AMP_DC, AMP_W = 5.6, 1.55   # AMP_W: faixa 750..950 do cooler (03/12)
-R_OSC = 0.9                   # |z| do par do oscilador do observador (proj2cdig_m.m, OBS_R_OSC)
+AMP_DC, AMP_W = 5.75, 1.05  # como o proj2cdig_m.m (faixa 750..950 do cooler, modelo 70/30)
+R_OSC = None                  # OBS_R_OSC = []: regra do professor (06/12); a bancada antiga usava 0.9
 NOME_OBS = ('desligado', 'só senoide', 'degrau + senoide')
 
 
